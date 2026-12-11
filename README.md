@@ -27,7 +27,7 @@ Puede que tengas que cerrar sesión y volver a entrar para que el menú de aplic
 
 ## Instalar
 
-Descarga `resizer.flatpak` de la página de versiones (Releases) e instálalo:
+Descarga `resizer.flatpak` de la [última versión](https://github.com/lordgault/Resizer/releases/latest) e instálalo:
 
 ```
 flatpak install resizer.flatpak
@@ -91,6 +91,6 @@ Some apps look too small on high-resolution screens, and GNOME's scaling changes
 
 You may need to log out and back in for GNOME's applications menu to notice changes.
 
-**Install:** download `resizer.flatpak` from Releases and run `flatpak install resizer.flatpak` (needs the GNOME 51 runtime from Flathub). The Flatpak reads the system **read-only** and writes only to `~/.local/share/applications` and the Trash.
+**Install:** download `resizer.flatpak` from the [latest release](https://github.com/lordgault/Resizer/releases/latest) and run `flatpak install resizer.flatpak` (needs the GNOME 51 runtime from Flathub). The Flatpak reads the system **read-only** and writes only to `~/.local/share/applications` and the Trash.
 
 **Build:** see the commands above. **License:** Copyright © 2026 Patrick. GPL-3.0-or-later, see [LICENSE](LICENSE).

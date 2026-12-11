@@ -1,9 +1,9 @@
-# Manifiesto de Flatpak de Resizer, versión de prueba para uso propio (11-12-2026).
+# Manifiesto de Flatpak de Resizer (v0.3, 11-12-2026).
 # Escrito por Claude: según las normas de Flathub consultadas el 11-12-2026, un
 # manifiesto hecho con IA no se puede enviar a Flathub. Sirve para crear el
-# .flatpak de uso propio o para GitHub.
+# .flatpak que se publica en GitHub (Releases).
 #
-# Identificador provisional: io.github.lordgault.Resizer (pendiente de confirmar).
+# Identificador: io.github.lordgault.Resizer.
 # Runtime: GNOME 51 (Flathub ofrece el SDK de GNOME 51, anuncio del 16-09-2026).
 
 app-id: io.github.lordgault.Resizer
