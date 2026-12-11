@@ -31,7 +31,7 @@ from lanzadores import (  # noqa: E402
     lanzador_para_programa, preparar_quitar, reescribir_sin_escala, restaurar_respaldo,
 )
 
-VERSION = "0.1"
+VERSION = "0.3"
 
 # Tamaño de la ventana entre usos (petición del usuario, 11-12-2026).
 ARCHIVO_VENTANA = os.path.join(
