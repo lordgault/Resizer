@@ -2,7 +2,7 @@
 <!-- Resizer. Copyright 2026 Patrick. Licencia del código: GPL-3.0-or-later. Esta ficha: CC0-1.0. -->
 <!-- Ficha AppStream de Resizer (11-12-2026). Escrita por Claude (IA).
      Para el .flatpak de GitHub; no se publica en Flathub (decisión del usuario).
-     Web y capturas se añadirán cuando exista el repositorio. -->
+     Capturas: se añadirán más adelante. -->
 <component type="desktop-application">
   <id>io.github.lordgault.Resizer</id>
   <metadata_license>CC0-1.0</metadata_license>
@@ -40,6 +40,10 @@
   </description>
 
   <launchable type="desktop-id">io.github.lordgault.Resizer.desktop</launchable>
+
+  <url type="homepage">https://github.com/lordgault/Resizer</url>
+  <url type="vcs-browser">https://github.com/lordgault/Resizer</url>
+  <url type="bugtracker">https://github.com/lordgault/Resizer/issues</url>
 
 
 
