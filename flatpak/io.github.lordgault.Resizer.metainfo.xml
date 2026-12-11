@@ -45,7 +45,16 @@
   <url type="vcs-browser">https://github.com/lordgault/Resizer</url>
   <url type="bugtracker">https://github.com/lordgault/Resizer/issues</url>
 
-
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/lordgault/Resizer/main/capturas/resizer-inicio.png</image>
+      <caption>List of installed apps, with the kind of each one</caption>
+      <caption xml:lang="es">Lista de apps instaladas, con el tipo de cada una</caption>
+      <caption xml:lang="fr">Liste des applications installées, avec le type de chacune</caption>
+      <caption xml:lang="de">Liste der installierten Apps mit der Art jeder App</caption>
+      <caption xml:lang="it">Elenco delle app installate, con il tipo di ciascuna</caption>
+    </screenshot>
+  </screenshots>
 
   <branding>
     <color type="primary" scheme_preference="light">#99c1f1</color>

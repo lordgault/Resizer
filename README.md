@@ -6,6 +6,8 @@
 
 Algunas apps se ven demasiado pequeñas en pantallas de alta resolución, y la escala de GNOME cambia todo el escritorio a la vez. **Resizer agranda solo las apps que elijas**, una a una, desde su lanzador.
 
+![Ventana de Resizer con la lista de apps](capturas/resizer-inicio.png)
+
 > ⚠️ **Hecho con IA.** El código, las traducciones, el icono y la documentación de Resizer los ha escrito Claude, una IA de Anthropic, siguiendo las indicaciones de Patrick, autor del proyecto, que lo ha dirigido y probado en su PC. Revísalo antes de usarlo, como con cualquier programa.
 
 ## Qué hace
@@ -76,6 +78,8 @@ GPL-3.0-or-later. Consulta [LICENSE](LICENSE).
 ## English
 
 Some apps look too small on high-resolution screens, and GNOME's scaling changes the whole desktop at once. **Resizer enlarges only the apps you choose**, one by one, from their launcher.
+
+![Resizer window with the list of apps](capturas/resizer-inicio.png)
 
 > ⚠️ **Made with AI.** Resizer's code, translations, icon and documentation were written by Claude, an AI by Anthropic, following the instructions of Patrick, the project's author, who directed it and tested it on their PC. Review it before use, as with any program.
 
