@@ -1,0 +1,840 @@
+"""Lectura de lanzadores .desktop y preparación de la copia con escala.
+
+Parte de Resizer, prototipo 0.1 (11-12-2026). Solo usa la biblioteca estándar
+de Python, para poder probarse sin ventana.
+
+Funciones que usará la ventana:
+  - buscar_lanzadores(incluir_ocultos=False) -> lista de Lanzador
+  - generar_copia(lanzador, escala, metodo) -> Propuesta
+  - guardar_copia(propuesta) -> ruta escrita   (no la usa el comando de prueba)
+  - preparar_quitar(lanzador) -> Quitar         (v0.1.3: para «Quitar ajuste»)
+  - reescribir_sin_escala(quitar) -> ruta escrita
+  - enviar_a_papelera(ruta, carpeta_papelera) -> ruta en la papelera  (v0.2.1, Flatpak)
+  - lanzador_desde_archivo(ruta) -> Lanzador     (v0.1.4: botón «Añadir», un .desktop)
+  - lanzador_para_programa(ruta, nombre, icono="") -> Lanzador  (v0.1.4: «Añadir», programa o AppImage)
+  - lanzador_de_programa(ruta, lanzadores) -> Lanzador o None  (v0.2.3: evitar duplicados)
+  - icono_de_appimage(ruta, carpeta) -> ruta del icono o ''     (v0.2.3)
+  - destinos_de_script(ruta) -> lista de programas a los que pasa el control (v0.2.4)
+  - guardar_copia(propuesta, carpeta_respaldos=None): copia de seguridad si sustituye uno ajeno (v0.2.4)
+  - restaurar_respaldo(quitar): «Quitar ajuste» deja el lanzador de antes (v0.2.4)
+"""
+
+import locale
+import os
+import re
+from dataclasses import dataclass, field
+
+import anfitrion
+from traduccion import C_, _  # v0.3: traducción de la interfaz
+
+CARPETA_USUARIO = os.path.join(
+    os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
+    "applications",
+)
+# v0.2.4: copias de seguridad de los lanzadores ajenos que Resizer sustituye.
+# Dentro de Flatpak, XDG_DATA_HOME es ~/.var/app/<id>/data.
+CARPETA_RESPALDOS = os.path.join(
+    os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
+    "resizer-respaldos",
+)
+
+# Marca que Resizer añade a sus copias, para reconocerlas después.
+CLAVE_RESIZER = "X-Resizer-Escala"
+CLAVE_RESPALDO = "X-Resizer-Respaldo"   # v0.2.4: copia de lo que había antes
+# Marca de los lanzadores que Resizer crea desde cero para un programa (v0.1.4).
+CLAVE_CREADO = "X-Resizer-Creado"
+
+
+# ---------------------------------------------------------------------------
+# Carpetas de lanzadores
+# ---------------------------------------------------------------------------
+
+def carpetas_de_lanzadores():
+    """Carpetas 'applications' en orden de prioridad (la primera gana).
+
+    Según la especificación XDG Base Directory, $XDG_DATA_HOME va antes que
+    $XDG_DATA_DIRS. Se añaden las de Flatpak y snap por si la sesión no las
+    tiene en $XDG_DATA_DIRS.
+    """
+    bases = [os.path.dirname(CARPETA_USUARIO)]
+    if anfitrion.EN_FLATPAK:
+        # Dentro de Flatpak, XDG_DATA_DIRS es el del sandbox: se usan las carpetas
+        # del PC a través de /run/host (v0.2).
+        bases += [anfitrion.local("/usr/local/share"), anfitrion.local("/usr/share")]
+    else:
+        datos_sistema = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+        bases += [d for d in datos_sistema.split(":") if d]
+    bases += [
+        os.path.expanduser("~/.local/share/flatpak/exports/share"),
+        "/var/lib/flatpak/exports/share",
+        "/var/lib/snapd/desktop",
+        anfitrion.local("/usr/local/share"),
+        anfitrion.local("/usr/share"),
+    ]
+    vistas, carpetas = set(), []
+    for base in bases:
+        carpeta = os.path.realpath(os.path.join(base, "applications"))
+        if carpeta not in vistas:
+            vistas.add(carpeta)
+            carpetas.append(carpeta)
+    return carpetas
+
+
+def origen_de_carpeta(carpeta):
+    """Etiqueta legible del sitio de donde viene un lanzador."""
+    if carpeta == os.path.realpath(CARPETA_USUARIO):
+        return "usuario"
+    if "/flatpak/" in carpeta:
+        return "flatpak"
+    if "/snapd/" in carpeta:
+        return "snap"
+    return "sistema"
+
+
+# ---------------------------------------------------------------------------
+# Lectura de un .desktop
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Lanzador:
+    id: str                 # nombre del archivo, p. ej. "pinokio.desktop"
+    ruta: str               # ruta del archivo que manda (el de más prioridad)
+    origen: str             # usuario, sistema, flatpak o snap
+    nombre: str
+    exec: str               # línea Exec= del grupo [Desktop Entry]
+    icono: str = ""
+    oculto: bool = False
+    dbus: bool = False      # DBusActivatable=true
+    terminal: bool = False  # Terminal=true (se abre dentro de una terminal)
+    lineas: list = field(default_factory=list, repr=False)
+    original: "Lanzador | None" = None   # si hay copia de usuario, el lanzador al que tapa
+    escala_resizer: str = ""             # valor de X-Resizer-Escala si la copia es de Resizer
+
+
+def _idiomas_preferidos():
+    idioma = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") \
+        or (locale.getlocale()[0] or "")
+    idioma = idioma.split(".")[0].split("@")[0]
+    resultado = []
+    if idioma:
+        resultado.append(idioma)            # es_ES
+        resultado.append(idioma.split("_")[0])  # es
+    return resultado
+
+
+def leer_grupos(lineas):
+    """Devuelve {grupo: {clave: valor}} sin tocar el texto original."""
+    grupos, actual = {}, None
+    for linea in lineas:
+        limpia = linea.strip()
+        if not limpia or limpia.startswith("#"):
+            continue
+        if limpia.startswith("[") and limpia.endswith("]"):
+            actual = limpia[1:-1]
+            grupos.setdefault(actual, {})
+            continue
+        if actual is not None and "=" in limpia:
+            clave, valor = limpia.split("=", 1)
+            grupos[actual].setdefault(clave.strip(), valor.strip())
+    return grupos
+
+
+def leer_lanzador(ruta, id_escritorio, origen):
+    try:
+        with open(ruta, encoding="utf-8", errors="replace") as f:
+            lineas = f.read().splitlines()
+    except OSError:
+        return None
+    entrada = leer_grupos(lineas).get("Desktop Entry")
+    if not entrada or entrada.get("Type", "Application") != "Application":
+        return None
+    nombre = entrada.get("Name", id_escritorio)
+    for idioma in _idiomas_preferidos():
+        if f"Name[{idioma}]" in entrada:
+            nombre = entrada[f"Name[{idioma}]"]
+            break
+    verdad = lambda clave: entrada.get(clave, "").lower() == "true"
+    return Lanzador(
+        id=id_escritorio,
+        ruta=ruta,
+        origen=origen,
+        nombre=nombre,
+        exec=entrada.get("Exec", ""),
+        icono=entrada.get("Icon", ""),
+        oculto=verdad("NoDisplay") or verdad("Hidden"),
+        dbus=verdad("DBusActivatable"),
+        terminal=verdad("Terminal"),
+        lineas=lineas,
+        escala_resizer=entrada.get(CLAVE_RESIZER, ""),
+    )
+
+
+def buscar_lanzadores(incluir_ocultos=False):
+    """Todos los lanzadores, uno por id, con el de más prioridad delante.
+
+    Si el usuario ya tiene una copia en ~/.local/share/applications, el
+    lanzador devuelto es la copia y en .original va el del sistema/Flatpak/snap.
+    """
+    encontrados = {}  # id -> lista de Lanzador por prioridad
+    for carpeta in carpetas_de_lanzadores():
+        if not os.path.isdir(carpeta):
+            continue
+        origen = origen_de_carpeta(carpeta)
+        for raiz, _dirs, archivos in os.walk(carpeta):
+            for archivo in archivos:
+                if not archivo.endswith(".desktop"):
+                    continue
+                ruta = os.path.join(raiz, archivo)
+                # Id según la especificación: subcarpetas unidas con '-'.
+                id_escritorio = os.path.relpath(ruta, carpeta).replace(os.sep, "-")
+                lanzador = leer_lanzador(ruta, id_escritorio, origen)
+                if lanzador:
+                    encontrados.setdefault(id_escritorio, []).append(lanzador)
+    resultado = []
+    for lista in encontrados.values():
+        principal = lista[0]
+        if len(lista) > 1:
+            principal.original = lista[1]
+        if principal.oculto and not incluir_ocultos:
+            continue
+        resultado.append(principal)
+    resultado.sort(key=lambda l: l.nombre.lower())
+    return resultado
+
+
+# ---------------------------------------------------------------------------
+# Trocear la línea Exec conservando las posiciones
+# ---------------------------------------------------------------------------
+
+def trozos_exec(exec_linea):
+    """Lista de (texto_sin_comillas, inicio, fin) de cada argumento."""
+    trozos, i, n = [], 0, len(exec_linea)
+    while i < n:
+        while i < n and exec_linea[i] == " ":
+            i += 1
+        if i >= n:
+            break
+        inicio, texto = i, []
+        while i < n and exec_linea[i] != " ":
+            if exec_linea[i] == '"':
+                i += 1
+                while i < n and exec_linea[i] != '"':
+                    if exec_linea[i] == "\\" and i + 1 < n:
+                        i += 1
+                    texto.append(exec_linea[i])
+                    i += 1
+                i += 1  # comilla de cierre
+            else:
+                texto.append(exec_linea[i])
+                i += 1
+        trozos.append(("".join(texto), inicio, i))
+    return trozos
+
+
+def es_flatpak_run(trozos):
+    """Si la orden es 'flatpak run ...', devuelve (índice de 'run', índice del id)."""
+    if len(trozos) < 3 or os.path.basename(trozos[0][0]) != "flatpak" or trozos[1][0] != "run":
+        return None
+    for i in range(2, len(trozos)):
+        if not trozos[i][0].startswith("-"):
+            return 1, i
+    return None
+
+
+def ejecutable_de(exec_linea):
+    """Primer argumento que es el programa (salta 'env' y VAR=valor)."""
+    trozos = trozos_exec(exec_linea)
+    i = 0
+    if trozos and os.path.basename(trozos[0][0]) == "env":
+        i = 1
+        while i < len(trozos) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", trozos[i][0]):
+            i += 1
+    return (trozos[i][0], i) if i < len(trozos) else ("", i)
+
+
+# ---------------------------------------------------------------------------
+# Generar la nueva línea Exec
+# ---------------------------------------------------------------------------
+
+PATRONES_ESCALA = (
+    re.compile(r"^(QT_SCALE_FACTOR|GDK_SCALE|GDK_DPI_SCALE)="),
+    re.compile(r"^--env=(QT_SCALE_FACTOR|GDK_SCALE|GDK_DPI_SCALE)="),
+    re.compile(r"^--force-device-scale-factor="),
+)
+
+
+def quitar_escala(exec_linea):
+    """Quita ajustes de escala anteriores (de Resizer o hechos a mano)."""
+    trozos = trozos_exec(exec_linea)
+    for texto, inicio, fin in reversed(trozos):
+        if any(p.match(texto) for p in PATRONES_ESCALA):
+            exec_linea = exec_linea[:inicio] + exec_linea[fin:]
+    exec_linea = re.sub(r" {2,}", " ", exec_linea).strip()
+    # Un 'env' que se ha quedado sin variables sobra.
+    trozos = trozos_exec(exec_linea)
+    if len(trozos) >= 2 and os.path.basename(trozos[0][0]) == "env" \
+            and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", trozos[1][0]):
+        exec_linea = exec_linea[trozos[1][1]:]
+    return exec_linea
+
+
+def escala_actual(exec_linea):
+    """Ajuste de escala que ya tiene la línea, o '' si no tiene."""
+    for texto, _i, _f in trozos_exec(exec_linea):
+        if any(p.match(texto) for p in PATRONES_ESCALA):
+            return texto
+    return ""
+
+
+def _insertar(exec_linea, posicion, texto):
+    return exec_linea[:posicion] + texto + " " + exec_linea[posicion:]
+
+
+def anadir_variable(exec_linea, variable, valor):
+    """Añade VAR=valor: con --env= si es Flatpak, con 'env' si no."""
+    trozos = trozos_exec(exec_linea)
+    flatpak = es_flatpak_run(trozos)
+    if flatpak:
+        _run, i_id = flatpak
+        return _insertar(exec_linea, trozos[i_id][1], f"--env={variable}={valor}")
+    if trozos and os.path.basename(trozos[0][0]) == "env":
+        return _insertar(exec_linea, trozos[1][1] if len(trozos) > 1 else len(exec_linea),
+                         f"{variable}={valor}")
+    return f"env {variable}={valor} {exec_linea}"
+
+
+def anadir_opcion(exec_linea, opcion):
+    """Añade una opción justo detrás del programa (o del id, si es Flatpak)."""
+    trozos = trozos_exec(exec_linea)
+    flatpak = es_flatpak_run(trozos)
+    if flatpak:
+        _run, i_id = flatpak
+        fin = trozos[i_id][2]
+    else:
+        _prog, i = ejecutable_de(exec_linea)
+        if i >= len(trozos):
+            return exec_linea + " " + opcion
+        fin = trozos[i][2]
+    return exec_linea[:fin] + " " + opcion + exec_linea[fin:]
+
+
+def formato_escala(escala):
+    """1.3 -> '1.3', 2.0 -> '2'."""
+    return ("%.2f" % escala).rstrip("0").rstrip(".")
+
+
+@dataclass
+class Propuesta:
+    lanzador: Lanzador
+    metodo: str            # qt, electron o gtk
+    escala: float
+    exec_antes: str
+    exec_despues: str      # '' si no se puede aplicar
+    texto: str             # contenido completo de la copia ('' si no se puede)
+    ruta_destino: str
+    avisos: list
+
+
+def generar_copia(lanzador, escala, metodo, version_gtk=""):
+    """Prepara la copia del lanzador con la escala. No escribe nada.
+
+    version_gtk ("3", "4" o '') solo cuenta con el método gtk y escala con
+    decimales: GTK 3 usa GDK_DPI_SCALE (solo agranda el texto); GTK 4 no tiene
+    forma de hacerlo por app.
+    """
+    avisos = []
+    # Se parte del original si existe, para no acumular ajustes.
+    base = lanzador.original if (lanzador.origen == "usuario" and lanzador.original) else lanzador
+    valor = formato_escala(escala)
+
+    def nueva_exec(linea):
+        limpia = quitar_escala(linea)
+        if metodo == "qt":
+            return anadir_variable(limpia, "QT_SCALE_FACTOR", valor)
+        if metodo == "electron":
+            return anadir_opcion(limpia, f"--force-device-scale-factor={valor}")
+        if metodo == "gtk":
+            if escala == int(escala):
+                return anadir_variable(limpia, "GDK_SCALE", valor)
+            return anadir_variable(limpia, "GDK_DPI_SCALE", valor)
+        return ""
+
+    if metodo == "gtk" and escala != int(escala) and version_gtk == "4":
+        avisos.append(_("GTK 4 no admite escalas con decimales por app: solo 1 o 2 (GDK_SCALE). "
+                        "No se puede aplicar {escala}. Para estas apps queda el ajuste de tamaño "
+                        "del texto de GNOME, que afecta a todas.").format(
+            escala=valor.replace(".", C_("separador decimal", ","))))
+        exec_despues = ""
+    elif metodo == "gtk" and escala != int(escala) and version_gtk in ("", "2"):
+        avisos.append(_("Versión de GTK desconocida. Se usaría GDK_DPI_SCALE, que solo agranda el "
+                        "texto y no funciona en GTK 4."))
+        exec_despues = nueva_exec(base.exec)
+    elif metodo not in ("qt", "electron", "gtk"):
+        if base.terminal:
+            avisos.append(_("Se abre dentro de una terminal: su tamaño depende de la terminal."))
+        else:
+            avisos.append(_("Sin método automático para este tipo de app: elige el método a mano."))
+        exec_despues = ""
+    else:
+        exec_despues = nueva_exec(base.exec)
+
+    if metodo == "gtk" and escala != int(escala) and version_gtk == "3":
+        avisos.append(_("GTK 3 con decimales: GDK_DPI_SCALE solo agranda el texto, no los iconos "
+                        "ni los márgenes."))
+    if base.dbus:
+        avisos.append(_("El lanzador tiene DBusActivatable=true: el escritorio puede abrir la app "
+                        "sin usar la línea Exec, y entonces la escala no se aplicaría (no verificado)."))
+    if base.origen == "snap" and metodo == "gtk":
+        avisos.append(_("App snap con GTK: no está comprobado que la variable llegue a la app "
+                        "(con Qt sí: probado con VLC)."))
+
+    texto = ""
+    if exec_despues:
+        nuevas, grupo, marcada = [], None, False
+        for linea in base.lineas:
+            limpia = linea.strip()
+            if limpia.startswith("[") and limpia.endswith("]"):
+                if grupo == "Desktop Entry" and not marcada:
+                    # Se pone tras la última línea con texto del grupo.
+                    pos = len(nuevas)
+                    while pos > 0 and not nuevas[pos - 1].strip():
+                        pos -= 1
+                    nuevas.insert(pos, f"{CLAVE_RESIZER}={valor}")
+                    marcada = True
+                grupo = limpia[1:-1]
+                nuevas.append(linea)
+                continue
+            if limpia.startswith(CLAVE_RESIZER + "="):
+                continue
+            if limpia.startswith("Exec=") and grupo is not None:
+                nuevas.append("Exec=" + nueva_exec(limpia[5:]))
+                continue
+            nuevas.append(linea)
+        if grupo == "Desktop Entry" and not marcada:
+            nuevas.append(f"{CLAVE_RESIZER}={valor}")
+        texto = "\n".join(nuevas) + "\n"
+
+    return Propuesta(
+        lanzador=lanzador,
+        metodo=metodo,
+        escala=escala,
+        exec_antes=lanzador.exec,
+        exec_despues=exec_despues,
+        texto=texto,
+        ruta_destino=os.path.join(CARPETA_USUARIO, lanzador.id),
+        avisos=avisos,
+    )
+
+
+def _valor_clave(lineas, clave):
+    for linea in lineas:
+        limpia = linea.strip()
+        if limpia.startswith(clave + "="):
+            return limpia[len(clave) + 1:]
+    return ""
+
+
+def _con_respaldo(texto, respaldo):
+    """Pone (o cambia) la línea X-Resizer-Respaldo junto a X-Resizer-Escala."""
+    lineas = [l for l in texto.split("\n") if not l.strip().startswith(CLAVE_RESPALDO + "=")]
+    for i, linea in enumerate(lineas):
+        if linea.strip().startswith(CLAVE_RESIZER + "="):
+            lineas.insert(i + 1, f"{CLAVE_RESPALDO}={respaldo}")
+            break
+    return "\n".join(lineas)
+
+
+def guardar_copia(propuesta, carpeta_respaldos=None):
+    """Escribe la copia en ~/.local/share/applications. Solo la usará la ventana.
+
+    v0.2.4: si en el destino hay un lanzador que no hizo Resizer, antes se guarda
+    una copia exacta en carpeta_respaldos, y la copia nueva lleva su ruta en
+    X-Resizer-Respaldo para que «Quitar ajuste» pueda dejarlo como estaba. Si el
+    destino ya es una copia de Resizer con respaldo, la marca se conserva.
+    Cambia propuesta.texto si añade la marca.
+    """
+    import shutil
+    import time
+
+    if not propuesta.texto:
+        raise ValueError(_("No hay nada que guardar para este lanzador."))
+    carpeta_respaldos = carpeta_respaldos or CARPETA_RESPALDOS
+    destino = propuesta.ruta_destino
+    respaldo = ""
+    if os.path.lexists(destino):
+        with open(destino, encoding="utf-8", errors="replace") as f:
+            actuales = f.read().splitlines()
+        if _valor_clave(actuales, CLAVE_RESIZER):
+            respaldo = _valor_clave(actuales, CLAVE_RESPALDO)
+        else:
+            os.makedirs(carpeta_respaldos, exist_ok=True)
+            nombre = f"{os.path.basename(destino)}.respaldo-{time.strftime('%Y%m%d-%H%M%S')}"
+            respaldo = os.path.join(carpeta_respaldos, nombre)
+            n = 2
+            while os.path.lexists(respaldo):
+                respaldo = os.path.join(carpeta_respaldos, f"{nombre}-{n}")
+                n += 1
+            shutil.copy2(destino, respaldo)
+            with open(destino, "rb") as a, open(respaldo, "rb") as b:
+                if a.read() != b.read():
+                    raise OSError(_("la copia de seguridad no coincide con el original; no se guarda nada"))
+    if respaldo:
+        propuesta.texto = _con_respaldo(propuesta.texto, respaldo)
+    os.makedirs(CARPETA_USUARIO, exist_ok=True)
+    temporal = propuesta.ruta_destino + ".resizer-tmp"
+    with open(temporal, "w", encoding="utf-8") as f:
+        f.write(propuesta.texto)
+    os.replace(temporal, propuesta.ruta_destino)
+    return propuesta.ruta_destino
+
+
+# ---------------------------------------------------------------------------
+# Quitar el ajuste (v0.1.3, 11-12-2026)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Quitar:
+    lanzador: Lanzador
+    accion: str        # "papelera": mandar la copia a la papelera (lo hace la ventana)
+                       # "reescribir": no hay lanzador detrás; se reescribe sin escala
+    ruta: str          # la copia de usuario
+    texto: str         # contenido nuevo si accion == "reescribir"; si no, ''
+    explicacion: str   # frase en español para el diálogo de confirmación
+    respaldo: str = "" # v0.2.4: accion "restaurar": copia de seguridad que vuelve a su sitio
+
+
+def preparar_quitar(lanzador):
+    """Dice cómo quitar el ajuste de una copia hecha por Resizer. No escribe nada.
+
+    Solo vale para copias de usuario con la marca X-Resizer-Escala; con
+    cualquier otro lanzador lanza ValueError.
+    """
+    if lanzador.origen != "usuario" or not lanzador.escala_resizer:
+        raise ValueError(_("Solo se puede quitar el ajuste de copias hechas por Resizer."))
+    respaldo = _valor_clave(lanzador.lineas, CLAVE_RESPALDO)
+    if respaldo:
+        if not os.path.isfile(respaldo):
+            raise ValueError(_("No encuentro la copia de seguridad {ruta}: no se quita nada para no "
+                               "perder el lanzador.").format(ruta=anfitrion.mostrar(respaldo)))
+        return Quitar(
+            lanzador=lanzador, accion="restaurar", ruta=lanzador.ruta, texto="",
+            respaldo=respaldo,
+            explicacion=_("La copia de Resizer {ruta} irá a la papelera y en su sitio volverá el "
+                          "lanzador que había antes, tal como estaba (desde la copia de seguridad "
+                          "{respaldo}, que se conserva).").format(
+                ruta=anfitrion.mostrar(lanzador.ruta), respaldo=anfitrion.mostrar(respaldo)),
+        )
+    creado = any(linea.strip() == f"{CLAVE_CREADO}=true" for linea in lanzador.lineas)
+    if creado and not lanzador.original:
+        return Quitar(
+            lanzador=lanzador, accion="papelera", ruta=lanzador.ruta, texto="",
+            explicacion=_("Este lanzador lo creó Resizer: {ruta} irá a la papelera y la app dejará "
+                          "de salir en el menú. El programa no se toca.").format(
+                ruta=anfitrion.mostrar(lanzador.ruta)),
+        )
+    if lanzador.original:
+        return Quitar(
+            lanzador=lanzador, accion="papelera", ruta=lanzador.ruta, texto="",
+            explicacion=_("La copia {ruta} irá a la papelera. Volverá a mandar el lanzador "
+                          "original ({original}), tal como esté.").format(
+                ruta=anfitrion.mostrar(lanzador.ruta),
+                original=anfitrion.mostrar(lanzador.original.ruta)),
+        )
+    nuevas = []
+    for linea in lanzador.lineas:
+        limpia = linea.strip()
+        if limpia.startswith(CLAVE_RESIZER + "=") or limpia.startswith(CLAVE_RESPALDO + "="):
+            continue
+        if limpia.startswith("Exec="):
+            nuevas.append("Exec=" + quitar_escala(limpia[5:]))
+            continue
+        nuevas.append(linea)
+    return Quitar(
+        lanzador=lanzador, accion="reescribir", ruta=lanzador.ruta,
+        texto="\n".join(nuevas) + "\n",
+        explicacion=_("{ruta} es el único lanzador de esta app: si se quitara, la app "
+                      "desaparecería del menú. Se reescribe sin la escala y sin la marca de "
+                      "Resizer.").format(ruta=anfitrion.mostrar(lanzador.ruta)),
+    )
+
+
+def restaurar_respaldo(quitar):
+    """Pone la copia de seguridad en su sitio (accion == 'restaurar'). La copia se conserva.
+
+    La ventana manda antes la copia de Resizer a la papelera.
+    """
+    import shutil
+    if quitar.accion != "restaurar" or not quitar.respaldo:
+        raise ValueError(_("Este lanzador no tiene copia de seguridad."))
+    temporal = quitar.ruta + ".resizer-tmp"
+    shutil.copy2(quitar.respaldo, temporal)
+    os.replace(temporal, quitar.ruta)
+    return quitar.ruta
+
+
+def reescribir_sin_escala(quitar):
+    """Escribe el lanzador sin la escala (solo para accion == 'reescribir')."""
+    if quitar.accion != "reescribir" or not quitar.texto:
+        raise ValueError(_("Este lanzador no se reescribe: su copia va a la papelera."))
+    temporal = quitar.ruta + ".resizer-tmp"
+    with open(temporal, "w", encoding="utf-8") as f:
+        f.write(quitar.texto)
+    os.replace(temporal, quitar.ruta)
+    return quitar.ruta
+
+
+# ---------------------------------------------------------------------------
+# Añadir a mano (v0.1.4, 11-12-2026)
+# ---------------------------------------------------------------------------
+
+def lanzador_desde_archivo(ruta):
+    """Lee un .desktop elegido a mano (puede estar fuera de las carpetas de lanzadores).
+
+    El origen queda como "externo"; la copia irá a ~/.local/share/applications con
+    el mismo nombre de archivo. Lanza ValueError si no es un lanzador de aplicación.
+    """
+    ruta = os.path.realpath(ruta)
+    lanzador = leer_lanzador(ruta, os.path.basename(ruta), "externo")
+    if lanzador is None or not lanzador.exec:
+        raise ValueError(_("Ese archivo no es un lanzador de aplicación (.desktop con Exec=)."))
+    if os.path.dirname(ruta) == os.path.realpath(CARPETA_USUARIO):
+        lanzador.origen = "usuario"
+    return lanzador
+
+
+def _comillas_exec(texto):
+    """Pone un argumento entre comillas según la especificación de los .desktop."""
+    texto = texto.replace("%", "%%")
+    if not re.search(r'[\s"\'\\><~|&;$*?#()`]', texto):
+        return texto
+    for caracter in ("\\", '"', "`", "$"):
+        texto = texto.replace(caracter, "\\" + caracter)
+    return f'"{texto}"'
+
+
+def id_para_programa(ruta):
+    """Nombre del lanzador nuevo: resizer-<nombre del archivo>.desktop."""
+    base = os.path.basename(ruta)
+    if base.lower().endswith(".appimage"):
+        base = base[:-9]
+    limpio = re.sub(r"[^A-Za-z0-9._-]+", "-", base).strip("-.") or "programa"
+    return f"resizer-{limpio}.desktop"
+
+
+def lanzador_para_programa(ruta, nombre, icono=""):
+    """Crea en memoria un lanzador nuevo para un programa o AppImage. No escribe nada.
+
+    icono: ruta de un icono (v0.2.3, sacado de la AppImage); si no, uno genérico.
+
+    Lanza ValueError si el archivo no se puede ejecutar.
+    """
+    ruta = os.path.realpath(ruta)
+    if not os.path.isfile(ruta):
+        raise ValueError(_("No encuentro ese archivo."))
+    if not os.access(ruta, os.X_OK):
+        raise ValueError(_("Ese archivo no tiene permiso de ejecución. Si es una AppImage, "
+                           "dale permiso en sus Propiedades («Ejecutar como un programa») "
+                           "y vuelve a añadirla."))
+    nombre = (nombre or "").strip() or os.path.basename(ruta)
+    exec_linea = _comillas_exec(ruta)
+    icono = icono or "application-x-executable"
+    lineas = [
+        "[Desktop Entry]",
+        "Type=Application",
+        f"Name={nombre}",
+        f"Exec={exec_linea}",
+        f"Icon={icono}",
+        "Terminal=false",
+        "Comment=" + _("Lanzador creado por Resizer"),
+        f"{CLAVE_CREADO}=true",
+    ]
+    id_escritorio = id_para_programa(ruta)
+    return Lanzador(
+        id=id_escritorio, ruta=ruta, origen="nuevo", nombre=nombre, exec=exec_linea,
+        icono=icono, lineas=lineas,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Papelera propia para Flatpak (v0.2.1, 11-12-2026)
+# ---------------------------------------------------------------------------
+
+def enviar_a_papelera(ruta, carpeta_papelera):
+    """Mueve un archivo a la papelera del usuario sin usar GIO.
+
+    Dentro de Flatpak, la papelera de GIO pasa por un portal que no encontró la
+    copia (probado en el PC del usuario, 11-12-2026). Aquí se sigue el formato de
+    papelera de freedesktop.org (de memoria, no verificado en la especificación):
+    el archivo va a Trash/files/ y su ficha a Trash/info/<nombre>.trashinfo con la
+    ruta original y la fecha, para que Archivos (Nautilus) pueda restaurarlo.
+    """
+    import datetime
+    import shutil
+    from urllib.parse import quote
+
+    archivos = os.path.join(carpeta_papelera, "files")
+    fichas = os.path.join(carpeta_papelera, "info")
+    os.makedirs(archivos, exist_ok=True)
+    os.makedirs(fichas, exist_ok=True)
+    base = os.path.basename(ruta)
+    nombre, extension = os.path.splitext(base)
+    for n in range(1, 1000):
+        candidato = base if n == 1 else f"{nombre}.{n}{extension}"
+        ficha = os.path.join(fichas, candidato + ".trashinfo")
+        try:
+            # O_EXCL: si ya existe la ficha, se prueba otro nombre.
+            descriptor = os.open(ficha, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            continue
+        if os.path.exists(os.path.join(archivos, candidato)):
+            os.close(descriptor)
+            os.remove(ficha)
+            continue
+        with os.fdopen(descriptor, "w", encoding="utf-8") as f:
+            fecha = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+            f.write("[Trash Info]\n"
+                    f"Path={quote(anfitrion.mostrar(ruta))}\n"
+                    f"DeletionDate={fecha}\n")
+        destino = os.path.join(archivos, candidato)
+        try:
+            shutil.move(ruta, destino)  # copia y borra si son montajes distintos
+        except OSError:
+            os.remove(ficha)
+            raise
+        return destino
+    raise OSError(_("No hay un nombre libre en la papelera."))
+
+
+# ---------------------------------------------------------------------------
+# «Añadir» sin duplicados y con el icono de la AppImage (v0.2.3, 11-12-2026)
+# ---------------------------------------------------------------------------
+
+def _creado_por_resizer(lanzador):
+    return any(linea.strip() == f"{CLAVE_CREADO}=true" for linea in lanzador.lineas)
+
+
+def lanzador_de_programa(ruta, lanzadores):
+    """Lanzador que ya abre ese programa, o None.
+
+    Compara el programa de la línea Exec (y el del original, si hay copia) con la
+    ruta elegida, siguiendo enlaces. Prefiere uno que no haya creado Resizer.
+    """
+    objetivo = anfitrion.real(ruta)
+    encontrados = []
+    for lanzador in lanzadores:
+        for candidato in (lanzador, lanzador.original):
+            if candidato is None:
+                continue
+            programa, _i = ejecutable_de(candidato.exec)
+            if not programa:
+                continue
+            if not os.path.isabs(programa):
+                programa = anfitrion.which(programa)
+                if not programa:
+                    continue
+            reales = {anfitrion.real(programa)}
+            reales.update(anfitrion.real(d) for d in destinos_de_script(programa))
+            if objetivo in reales:
+                encontrados.append(lanzador)
+                break
+    encontrados.sort(key=_creado_por_resizer)
+    return encontrados[0] if encontrados else None
+
+
+RE_ASIGNACION = re.compile(r"""^\s*(?:export\s+)?([A-Za-z_]\w*)=(?:'([^']*)'|"([^"$`]*)"|([^\s'"$`;]+))\s*$""",
+                           re.MULTILINE)
+RE_EXEC_SCRIPT = re.compile(r"""^\s*exec\s+(?:-\S+\s+)*(?:"([^"]+)"|'([^']+)'|([^\s"';]+))""", re.MULTILINE)
+
+
+def destinos_de_script(ruta):
+    """Programas a los que un script corto pasa el control con 'exec' (v0.2.4).
+
+    Sustituye variables que el script fija con una ruta fija, como
+    APP='/home/…/pCloud.AppImage' … exec "$APP" "$@". Si no es un script,
+    devuelve []. Solo lee los primeros 64 kB.
+    """
+    try:
+        with open(anfitrion.local(ruta), "rb") as f:
+            inicio = f.read(65536)
+    except OSError:
+        return []
+    if not inicio.startswith(b"#!"):
+        return []
+    texto = inicio.decode("utf-8", "replace")
+    variables = {}
+    for m in RE_ASIGNACION.finditer(texto):
+        variables.setdefault(m.group(1), next(g for g in m.group(2, 3, 4) if g is not None))
+
+    def sustituir(m):
+        return variables.get(m.group(1) or m.group(2), m.group(0))
+
+    destinos = []
+    for m in RE_EXEC_SCRIPT.finditer(texto):
+        destino = next(g for g in m.groups() if g is not None)
+        destino = re.sub(r"\$\{(\w+)\}|\$(\w+)", sustituir, destino)
+        if "$" in destino or not os.path.isabs(destino):
+            continue
+        if os.path.isfile(anfitrion.local(destino)):
+            destinos.append(destino)
+    return destinos
+
+
+def es_appimage(ruta):
+    """AppImage de tipo 2: ELF con la marca «AI» 2 en el byte 8."""
+    try:
+        with open(ruta, "rb") as f:
+            cabecera = f.read(11)
+    except OSError:
+        return False
+    return cabecera[:4] == b"\x7fELF" and cabecera[8:11] == b"AI\x02"
+
+
+def icono_de_appimage(ruta, carpeta, nombre_base):
+    """Saca el icono de una AppImage y lo copia a carpeta/<nombre_base>.png|svg.
+
+    Usa la opción --appimage-extract de la propia AppImage, que extrae archivos sin
+    abrir el programa. Devuelve la ruta del icono, o '' si no se pudo.
+    """
+    import shutil
+    import subprocess
+    import tempfile
+
+    ruta = anfitrion.local(ruta)  # dentro de Flatpak, la ruta que se ve desde dentro
+    if not es_appimage(ruta):
+        return ""
+    temporal = tempfile.mkdtemp(prefix="resizer-icono-")
+    try:
+        def extraer(patron):
+            subprocess.run([ruta, "--appimage-extract", patron], cwd=temporal, timeout=30,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, check=False)
+            return os.path.join(temporal, "squashfs-root", patron)
+
+        icono = extraer(".DirIcon")
+        for _ in range(3):  # .DirIcon suele ser un enlace al icono de verdad
+            if not os.path.islink(icono):
+                break
+            destino = os.readlink(icono)
+            if os.path.isabs(destino):
+                return ""
+            relativo = os.path.normpath(os.path.join(os.path.dirname(
+                os.path.relpath(icono, os.path.join(temporal, "squashfs-root"))), destino))
+            icono = extraer(relativo)
+        if not os.path.isfile(icono) or os.path.islink(icono):
+            return ""
+        with open(icono, "rb") as f:
+            inicio = f.read(512)
+        if inicio.startswith(b"\x89PNG"):
+            extension = ".png"
+        elif b"<svg" in inicio or inicio.lstrip().startswith(b"<?xml"):
+            extension = ".svg"
+        else:
+            return ""
+        os.makedirs(carpeta, exist_ok=True)
+        final = os.path.join(carpeta, nombre_base + extension)
+        shutil.copyfile(icono, final)
+        return final
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    finally:
+        shutil.rmtree(temporal, ignore_errors=True)

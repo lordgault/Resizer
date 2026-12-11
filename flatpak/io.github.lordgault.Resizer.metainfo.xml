@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Resizer. Copyright 2026 Patrick. Licencia del código: GPL-3.0-or-later. Esta ficha: CC0-1.0. -->
+<!-- Ficha AppStream de Resizer (11-12-2026). Escrita por Claude (IA).
+     Para el .flatpak de GitHub; no se publica en Flathub (decisión del usuario).
+     Web y capturas se añadirán cuando exista el repositorio. -->
+<component type="desktop-application">
+  <id>io.github.lordgault.Resizer</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>Resizer</name>
+  <summary>Enlarge apps one by one</summary>
+  <summary xml:lang="es">Agranda las apps una a una</summary>
+  <summary xml:lang="fr">Agrandir les apps une par une</summary>
+  <summary xml:lang="de">Apps einzeln vergrößern</summary>
+  <summary xml:lang="it">Ingrandisci le app una per una</summary>
+
+
+  <developer id="io.github.lordgault">
+    <name>Patrick</name>
+  </developer>
+
+  <description>
+    <p>Some apps look too small on high-resolution screens, and GNOME's scaling changes the whole desktop at once. Resizer lets you enlarge just the apps you choose.</p>
+    <p>It detects what each app is built with (Qt, GTK, Electron…) and picks the right way to scale it. You can also choose the method by hand.</p>
+    <ul>
+      <li>Saves the change in a copy of the app's launcher, never in the original</li>
+      <li>Keeps an exact backup when the only launcher has to be replaced</li>
+      <li>“Remove Adjustment” puts everything back as it was</li>
+      <li>Creates launchers for programs and AppImages that have none, with their own icon</li>
+    </ul>
+    <p xml:lang="es">Algunas apps se ven demasiado pequeñas en pantallas de alta resolución, y la escala de GNOME cambia todo el escritorio a la vez. Resizer agranda solo las apps que elijas.</p>
+    <p xml:lang="es">Detecta con qué está hecha cada app (Qt, GTK, Electron…) y elige la forma adecuada de escalarla. También puedes elegir el método a mano.</p>
+    <ul xml:lang="es">
+      <li>Guarda el cambio en una copia del lanzador de la app, nunca en el original</li>
+      <li>Hace una copia de seguridad exacta cuando hay que sustituir el único lanzador</li>
+      <li>«Quitar ajuste» lo deja todo como estaba</li>
+      <li>Crea lanzadores para programas y AppImages que no tienen, con su propio icono</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.lordgault.Resizer.desktop</launchable>
+
+
+
+  <branding>
+    <color type="primary" scheme_preference="light">#99c1f1</color>
+    <color type="primary" scheme_preference="dark">#1a5fb4</color>
+  </branding>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="0.3" date="2026-12-11">
+      <description>
+        <p>First version: per-app scaling for Qt, GTK and Electron apps, backups, and translations into English, French, German and Italian.</p>
+      </description>
+    </release>
+  </releases>
+</component>

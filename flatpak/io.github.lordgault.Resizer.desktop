@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Resizer
+Comment=Agranda la interfaz de cada aplicación desde su lanzador
+Comment[en]=Enlarge each application's interface from its launcher
+Comment[fr]=Agrandit l'interface de chaque application depuis son lanceur
+Comment[de]=Vergrößert die Oberfläche jeder Anwendung über ihren Starter
+Comment[it]=Ingrandisce l'interfaccia di ogni applicazione dal suo lanciatore
+Exec=resizer
+Icon=io.github.lordgault.Resizer
+Terminal=false
+Categories=Utility;
+StartupNotify=true

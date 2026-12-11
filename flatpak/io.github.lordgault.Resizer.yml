@@ -1,0 +1,60 @@
+# Manifiesto de Flatpak de Resizer, versión de prueba para uso propio (11-12-2026).
+# Escrito por Claude: según las normas de Flathub consultadas el 11-12-2026, un
+# manifiesto hecho con IA no se puede enviar a Flathub. Sirve para crear el
+# .flatpak de uso propio o para GitHub.
+#
+# Identificador provisional: io.github.lordgault.Resizer (pendiente de confirmar).
+# Runtime: GNOME 51 (Flathub ofrece el SDK de GNOME 51, anuncio del 16-09-2026).
+
+app-id: io.github.lordgault.Resizer
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: resizer
+
+finish-args:
+  # Ventana (Wayland, con X11 de reserva) y aceleración gráfica.
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Leer los lanzadores y los programas del PC para detectar el tipo de app:
+  # /usr del PC aparece en /run/host; /opt, /snap y la carpeta personal, tal cual.
+  - --filesystem=host-os:ro
+  - --filesystem=host:ro
+  # Lanzadores de Flatpak y de snap (no entran en «host»).
+  - --filesystem=/var/lib/flatpak:ro
+  - --filesystem=~/.local/share/flatpak:ro
+  - --filesystem=/var/lib/snapd/desktop:ro
+  # Donde escribe Resizer: las copias de los lanzadores y la papelera.
+  - --filesystem=xdg-data/applications
+  # Papelera del usuario, para «Quitar ajuste» (v0.2.1: la de GIO falla en Flatpak).
+  - --filesystem=xdg-data/Trash
+
+modules:
+  - name: resizer
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t /app/share/resizer anfitrion.py deteccion.py lanzadores.py resizer.py traduccion.py
+      # v0.3: traducciones (.po). Resizer las lee tal cual, sin compilar: no hace falta msgfmt.
+      - install -Dm644 -t /app/share/resizer/po po/en.po po/fr.po po/de.po po/it.po
+      - install -Dm755 resizer.sh /app/bin/resizer
+      - install -Dm644 -t /app/share/applications io.github.lordgault.Resizer.desktop
+      # Icono propio (11-12-2026): la parrilla de apps con una sola app agrandada.
+      - install -Dm644 -t /app/share/icons/hicolor/scalable/apps io.github.lordgault.Resizer.svg
+      # Ficha AppStream (11-12-2026): la leen las tiendas de apps, como Software de GNOME.
+      - install -Dm644 -t /app/share/metainfo io.github.lordgault.Resizer.metainfo.xml
+    sources:
+      - type: dir
+        path: ../src
+      - type: dir
+        path: ../po
+        dest: po
+      - type: file
+        path: resizer.sh
+      - type: file
+        path: io.github.lordgault.Resizer.desktop
+      - type: file
+        path: io.github.lordgault.Resizer.svg
+      - type: file
+        path: io.github.lordgault.Resizer.metainfo.xml
