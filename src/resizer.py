@@ -7,7 +7,7 @@ Uso (para no dejar caché de Python en la carpeta de pCloud):
   python3 -B resizer.py
 
 Solo escribe al pulsar «Guardar» o «Quitar ajuste», y solo en
-~/.local/share/applications. «Quitar ajuste» manda la copia a la papelera.
+~/.local/share/applications y, desde la v0.4, en ~/.config/autostart. «Quitar ajuste» manda la copia a la papelera.
 """
 
 import json
@@ -29,9 +29,10 @@ from lanzadores import (  # noqa: E402
     CARPETA_RESPALDOS, buscar_lanzadores, escala_actual, formato_escala, generar_copia, guardar_copia,
     enviar_a_papelera, icono_de_appimage, lanzador_de_programa, lanzador_desde_archivo,
     lanzador_para_programa, preparar_quitar, reescribir_sin_escala, restaurar_respaldo,
+    generar_inicio, inicio_activo, inicio_de,
 )
 
-VERSION = "0.3"
+VERSION = "0.4"
 
 # Tamaño de la ventana entre usos (petición del usuario, 11-12-2026).
 ARCHIVO_VENTANA = os.path.join(
@@ -154,6 +155,8 @@ class Ventana(Adw.ApplicationWindow):
         self.filas = {}             # id -> FilaApp
         self.actual = None          # Lanzador elegido
         self.propuesta = None
+        self.inicios = []            # v0.4: entradas de inicio automático de la app
+        self.propuestas_inicio = []
         self._rellenando = False
 
         # --- Lista de apps (izquierda) ---
@@ -464,6 +467,20 @@ class Ventana(Adw.ApplicationWindow):
         else:
             texto_ajuste = _("Ninguno")
         grupo_app.add(self._fila_info(_("Ajuste de escala actual"), texto_ajuste))
+        # v0.4: la app arranca sola al iniciar sesión.
+        self.inicios = inicio_de(lanzador)
+        for entrada in self.inicios:
+            if entrada.escala_resizer:
+                estado = _("con escala {escala} (puesta por Resizer)").format(
+                    escala=coma(entrada.escala_resizer))
+            elif not inicio_activo(entrada):
+                estado = _("desactivado: no se toca")
+            else:
+                estado = _("sin escala")
+            grupo_app.add(self._fila_info(
+                _("Arranca sola al iniciar sesión"),
+                f"{anfitrion.mostrar(entrada.ruta)}  [{estado}]",
+                _("Al guardar, la escala se pone también aquí.") if inicio_activo(entrada) else ""))
         if lanzador.origen == "nuevo":
             nombre = Adw.EntryRow(title=_("Nombre en el menú"))
             nombre.set_text(lanzador.nombre)
@@ -545,6 +562,11 @@ class Ventana(Adw.ApplicationWindow):
         metodo, det = self._metodo_elegido()
         self.propuesta = generar_copia(self.actual, escala, metodo, det.version)
         p = self.propuesta
+        # v0.4: también las entradas de inicio automático que estén activas.
+        self.propuestas_inicio = [] if not p.texto else [
+            pi for pi in (generar_inicio(e, escala, metodo, det.version)
+                          for e in self.inicios if inicio_activo(e))
+            if pi.texto]
 
         hijo = self.caja_resultado.get_first_child()
         while hijo:
@@ -567,6 +589,16 @@ class Ventana(Adw.ApplicationWindow):
         destino.add_css_class("dim-label")
         destino.add_css_class("caption")
         self.caja_resultado.append(destino)
+        for pi in self.propuestas_inicio:
+            self.caja_resultado.append(self._titulo_pequeno(
+                _("Inicio automático: línea Exec= con {escala}").format(
+                    escala=coma(formato_escala(escala)))))
+            self.caja_resultado.append(etiqueta_codigo(pi.exec_despues))
+            otro = Gtk.Label(label=_("Se guardaría en: {ruta}").format(
+                ruta=anfitrion.mostrar(pi.ruta_destino)), xalign=0, wrap=True, selectable=True)
+            otro.add_css_class("dim-label")
+            otro.add_css_class("caption")
+            self.caja_resultado.append(otro)
 
         self.boton.set_sensitive(bool(p.texto))
 
@@ -587,15 +619,29 @@ class Ventana(Adw.ApplicationWindow):
         lanzador = self.actual
         sobrescribe_ajena = os.path.exists(p.ruta_destino) and not (
             lanzador.origen == "usuario" and lanzador.escala_resizer)
-        if not sobrescribe_ajena:
-            self._guardar(p)
+        inicios = list(self.propuestas_inicio)
+        inicio_ajeno = [pi for pi in inicios if not pi.lanzador.escala_resizer]
+        if not sobrescribe_ajena and not inicio_ajeno:
+            self._guardar(p, inicios)
             return
         # v0.2.4: antes de sustituir, Resizer guarda una copia de seguridad exacta.
         respaldo = _("Antes, Resizer guardará una copia de seguridad exacta en\n{carpeta}\n"
                      "y «Quitar ajuste» lo dejará como estaba.").format(
             carpeta=anfitrion.mostrar(CARPETA_RESPALDOS))
         destino = anfitrion.mostrar(p.ruta_destino)
-        if lanzador.origen in ("nuevo", "externo"):
+        # v0.4: aviso del inicio automático.
+        texto_inicio = ""
+        if inicio_ajeno:
+            texto_inicio = "\n\n" + _("Esta app arranca sola al iniciar sesión. La escala se pondrá "
+                                       "también en\n{rutas}\ndespués de guardar su copia de seguridad, y "
+                                       "«Quitar ajuste» también lo dejará como estaba.").format(
+                rutas="\n".join(anfitrion.mostrar(pi.ruta_destino) for pi in inicio_ajeno))
+        if not sobrescribe_ajena:
+            dialogo = Adw.AlertDialog(
+                heading=_("La app arranca sola al iniciar sesión"),
+                body=_("La copia del menú se guarda en\n{ruta}").format(ruta=destino) + texto_inicio,
+            )
+        elif lanzador.origen in ("nuevo", "externo"):
             dialogo = Adw.AlertDialog(
                 heading=_("Ya hay un lanzador con ese nombre"),
                 body=_("Ya existe\n{ruta}\nSi sigues, se sustituye por el nuevo.").format(ruta=destino)
@@ -617,15 +663,17 @@ class Ventana(Adw.ApplicationWindow):
                        "Si sigues, Resizer lo sustituye por la versión con escala.").format(ruta=destino)
                 + " " + respaldo,
             )
+        if sobrescribe_ajena and texto_inicio:
+            dialogo.set_body(dialogo.get_body() + texto_inicio)
         dialogo.add_response("cancelar", _("Cancelar"))
         dialogo.add_response("sustituir", _("Guardar copia y sustituir"))
         dialogo.set_response_appearance("sustituir", Adw.ResponseAppearance.DESTRUCTIVE)
         dialogo.set_default_response("cancelar")
         dialogo.set_close_response("cancelar")
-        dialogo.connect("response", lambda _d, r: r == "sustituir" and self._guardar(p))
+        dialogo.connect("response", lambda _d, r: r == "sustituir" and self._guardar(p, inicios))
         dialogo.present(self)
 
-    def _guardar(self, p):
+    def _guardar(self, p, inicios=()):
         try:
             ruta = guardar_copia(p)
             with open(ruta, encoding="utf-8") as f:
@@ -633,8 +681,24 @@ class Ventana(Adw.ApplicationWindow):
         except (OSError, ValueError) as error:
             self._toast(_("No se ha podido guardar: {error}").format(error=error))
             return
-        if not comprobado:
+        # v0.4: después, las entradas de inicio automático.
+        fallo_inicio = ""
+        for pi in inicios:
+            try:
+                ruta_inicio = guardar_copia(pi, prefijo_respaldo="inicio-")
+                with open(ruta_inicio, encoding="utf-8") as f:
+                    if f.read() != pi.texto:
+                        comprobado = False
+            except (OSError, ValueError) as error:
+                fallo_inicio = _("No se ha podido poner la escala en el inicio automático: "
+                                 "{error}").format(error=error)
+        if fallo_inicio:
+            self._toast(fallo_inicio)
+        elif not comprobado:
             self._toast(_("Guardado, pero al leerlo no coincide con lo previsto."))
+        elif inicios:
+            self._toast(_("Guardado, también en el inicio automático. Si la app ya está abierta "
+                          "(por ejemplo, en la bandeja), ciérrala del todo y vuelve a abrirla."))
         else:
             self._toast(_("Guardado en {ruta}").format(ruta=anfitrion.mostrar(ruta)))
         self._releer(p.lanzador.id)
@@ -642,47 +706,63 @@ class Ventana(Adw.ApplicationWindow):
     def _al_quitar(self, _boton):
         try:
             plan = preparar_quitar(self.actual)
+            # v0.4: también las entradas de inicio automático con la escala de Resizer.
+            planes_inicio = [preparar_quitar(e) for e in inicio_de(self.actual) if e.escala_resizer]
         except ValueError as error:
             self._toast(str(error))
             return
+        texto = plan.explicacion
+        for q in planes_inicio:
+            texto += "\n\n" + _("Inicio automático: {explicacion}").format(explicacion=q.explicacion)
         dialogo = Adw.AlertDialog(
             heading=_("¿Quitar el ajuste de escala?"),
-            body=plan.explicacion + "\n\n" + _("Puede que tengas que cerrar sesión para que el "
-                                                "menú de aplicaciones lo note."))
+            body=texto + "\n\n" + _("Puede que tengas que cerrar sesión para que el "
+                                       "menú de aplicaciones lo note."))
         dialogo.add_response("cancelar", _("Cancelar"))
         dialogo.add_response("quitar", _("Quitar ajuste"))
         dialogo.set_response_appearance("quitar", Adw.ResponseAppearance.DESTRUCTIVE)
         dialogo.set_default_response("cancelar")
         dialogo.set_close_response("cancelar")
-        dialogo.connect("response", lambda _d, r: r == "quitar" and self._quitar(plan))
+        dialogo.connect("response", lambda _d, r: r == "quitar" and self._quitar(plan, planes_inicio))
         dialogo.present(self)
 
-    def _quitar(self, plan):
+    def _quitar(self, plan, planes_inicio=()):
         try:
-            if plan.accion == "papelera":
-                if anfitrion.EN_FLATPAK:
-                    # Dentro de Flatpak, la papelera de GIO falló (v0.2.1).
-                    enviar_a_papelera(plan.ruta, os.path.join(GLib.get_user_data_dir(), "Trash"))
-                else:
-                    Gio.File.new_for_path(plan.ruta).trash(None)
-                mensaje = _("Copia enviada a la papelera")
-            elif plan.accion == "restaurar":
-                # v0.2.4: la copia de Resizer a la papelera y vuelve el lanzador de antes.
-                if anfitrion.EN_FLATPAK:
-                    enviar_a_papelera(plan.ruta, os.path.join(GLib.get_user_data_dir(), "Trash"))
-                else:
-                    Gio.File.new_for_path(plan.ruta).trash(None)
-                restaurar_respaldo(plan)
-                mensaje = _("Lanzador de antes restaurado; la copia de Resizer está en la papelera")
-            else:
-                reescribir_sin_escala(plan)
-                mensaje = _("Lanzador reescrito sin escala")
+            mensaje = self._ejecutar_quitar(plan)
+            for q in planes_inicio:
+                self._ejecutar_quitar(q)
         except (GLib.Error, OSError, ValueError) as error:
             # Si la papelera falla, no se borra de otra forma.
             self._toast(_("No se ha podido quitar el ajuste: {error}").format(error=error))
+            self._releer(plan.lanzador.id)
             return
+        if planes_inicio:
+            mensaje += ". " + _("También en el inicio automático")
         self._toast(mensaje + ". " + _("Si el menú no lo nota, cierra sesión y vuelve a entrar."))
         self._releer(plan.lanzador.id)
+
+    @staticmethod
+    def _ejecutar_quitar(plan):
+        """Hace lo que dice el plan de preparar_quitar y devuelve el mensaje (v0.4)."""
+        if plan.accion == "papelera":
+            if anfitrion.EN_FLATPAK:
+                # Dentro de Flatpak, la papelera de GIO falló (v0.2.1).
+                enviar_a_papelera(plan.ruta, os.path.join(GLib.get_user_data_dir(), "Trash"))
+            else:
+                Gio.File.new_for_path(plan.ruta).trash(None)
+            mensaje = _("Copia enviada a la papelera")
+        elif plan.accion == "restaurar":
+            # v0.2.4: la copia de Resizer a la papelera y vuelve el lanzador de antes.
+            if anfitrion.EN_FLATPAK:
+                enviar_a_papelera(plan.ruta, os.path.join(GLib.get_user_data_dir(), "Trash"))
+            else:
+                Gio.File.new_for_path(plan.ruta).trash(None)
+            restaurar_respaldo(plan)
+            mensaje = _("Lanzador de antes restaurado; la copia de Resizer está en la papelera")
+        else:
+            reescribir_sin_escala(plan)
+            mensaje = _("Lanzador reescrito sin escala")
+        return mensaje
 
     def _releer(self, id_app):
         """Vuelve a leer los lanzadores para que la lista refleje la copia nueva."""

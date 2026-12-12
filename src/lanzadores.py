@@ -17,6 +17,8 @@ Funciones que usará la ventana:
   - destinos_de_script(ruta) -> lista de programas a los que pasa el control (v0.2.4)
   - guardar_copia(propuesta, carpeta_respaldos=None): copia de seguridad si sustituye uno ajeno (v0.2.4)
   - restaurar_respaldo(quitar): «Quitar ajuste» deja el lanzador de antes (v0.2.4)
+  - lanzadores_de_inicio(), inicio_de(lanzador), generar_inicio(...): la escala también
+    en el inicio automático, ~/.config/autostart (v0.4)
 """
 
 import locale
@@ -36,6 +38,14 @@ CARPETA_USUARIO = os.path.join(
 CARPETA_RESPALDOS = os.path.join(
     os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
     "resizer-respaldos",
+)
+
+# v0.4: inicio automático del usuario. Dentro de Flatpak, HOME es la carpeta
+# personal de verdad y el manifiesto da permiso a xdg-config/autostart.
+CARPETA_INICIO = os.path.join(
+    (None if anfitrion.EN_FLATPAK else os.environ.get("XDG_CONFIG_HOME"))
+    or os.path.expanduser("~/.config"),
+    "autostart",
 )
 
 # Marca que Resizer añade a sus copias, para reconocerlas después.
@@ -444,7 +454,7 @@ def _con_respaldo(texto, respaldo):
     return "\n".join(lineas)
 
 
-def guardar_copia(propuesta, carpeta_respaldos=None):
+def guardar_copia(propuesta, carpeta_respaldos=None, prefijo_respaldo=""):
     """Escribe la copia en ~/.local/share/applications. Solo la usará la ventana.
 
     v0.2.4: si en el destino hay un lanzador que no hizo Resizer, antes se guarda
@@ -452,6 +462,9 @@ def guardar_copia(propuesta, carpeta_respaldos=None):
     X-Resizer-Respaldo para que «Quitar ajuste» pueda dejarlo como estaba. Si el
     destino ya es una copia de Resizer con respaldo, la marca se conserva.
     Cambia propuesta.texto si añade la marca.
+
+    v0.4: prefijo_respaldo distingue las copias de seguridad del inicio
+    automático ("inicio-") de las de los lanzadores del menú.
     """
     import shutil
     import time
@@ -468,7 +481,7 @@ def guardar_copia(propuesta, carpeta_respaldos=None):
             respaldo = _valor_clave(actuales, CLAVE_RESPALDO)
         else:
             os.makedirs(carpeta_respaldos, exist_ok=True)
-            nombre = f"{os.path.basename(destino)}.respaldo-{time.strftime('%Y%m%d-%H%M%S')}"
+            nombre = f"{prefijo_respaldo}{os.path.basename(destino)}.respaldo-{time.strftime('%Y%m%d-%H%M%S')}"
             respaldo = os.path.join(carpeta_respaldos, nombre)
             n = 2
             while os.path.lexists(respaldo):
@@ -480,7 +493,7 @@ def guardar_copia(propuesta, carpeta_respaldos=None):
                     raise OSError(_("la copia de seguridad no coincide con el original; no se guarda nada"))
     if respaldo:
         propuesta.texto = _con_respaldo(propuesta.texto, respaldo)
-    os.makedirs(CARPETA_USUARIO, exist_ok=True)
+    os.makedirs(os.path.dirname(destino), exist_ok=True)
     temporal = propuesta.ruta_destino + ".resizer-tmp"
     with open(temporal, "w", encoding="utf-8") as f:
         f.write(propuesta.texto)
@@ -838,3 +851,85 @@ def icono_de_appimage(ruta, carpeta, nombre_base):
         return ""
     finally:
         shutil.rmtree(temporal, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
+# Inicio automático (v0.4, 12-12-2026)
+# ---------------------------------------------------------------------------
+# Apps como pCloud arrancan solas al iniciar sesión desde ~/.config/autostart y
+# se quedan en la bandeja. Si esa entrada no lleva la escala, la app arranca sin
+# ella, y el lanzador del menú solo trae al frente la que ya está abierta
+# (visto en el PC del usuario, 12-12-2026). Por eso la escala se pone también ahí.
+# Solo la carpeta del usuario: /etc/xdg/autostart no se ve desde Flatpak sin un
+# permiso mucho más amplio, y casi siempre son servicios del sistema.
+
+# Programas que abren muchas apps distintas: comparar por ellos daría falsos
+# parecidos (dos scripts de Python no son la misma app).
+GENERICOS = re.compile(r"^(sh|bash|dash|zsh|env|python[0-9.]*|perl|ruby|node|nodejs|java|gjs|"
+                       r"mono|wine|snap|flatpak|xdg-open|gtk-launch|gio)$")
+
+
+def programas_de(exec_linea):
+    """Conjunto de programas que abre una línea Exec, para comparar apps (v0.4).
+
+    Con 'flatpak run' cuenta el id de la app; si no, el programa con y sin seguir
+    enlaces y los programas a los que pasa el control si es un script. Los
+    programas genéricos (intérpretes, snap...) no cuentan.
+    """
+    trozos = trozos_exec(exec_linea)
+    flatpak = es_flatpak_run(trozos)
+    if flatpak:
+        return {"flatpak:" + trozos[flatpak[1]][0]}
+    programa, _i = ejecutable_de(exec_linea)
+    if not programa:
+        return set()
+    if not os.path.isabs(programa):
+        programa = anfitrion.which(programa)
+        if not programa:
+            return set()
+    candidatos = {programa, anfitrion.real(programa)}
+    candidatos.update(destinos_de_script(programa))
+    candidatos.update(anfitrion.real(d) for d in list(candidatos))
+    return {c for c in candidatos if not GENERICOS.match(os.path.basename(c))}
+
+
+def inicio_activo(lanzador):
+    """False si la entrada de inicio está desactivada (Hidden o X-GNOME-Autostart-enabled)."""
+    entrada = leer_grupos(lanzador.lineas).get("Desktop Entry", {})
+    return (entrada.get("Hidden", "").lower() != "true"
+            and entrada.get("X-GNOME-Autostart-enabled", "true").lower() != "false")
+
+
+def lanzadores_de_inicio(carpeta=None):
+    """Entradas .desktop de ~/.config/autostart, como Lanzador con origen "usuario"."""
+    carpeta = carpeta or CARPETA_INICIO
+    resultado = []
+    try:
+        archivos = sorted(os.listdir(carpeta))
+    except OSError:
+        return resultado
+    for archivo in archivos:
+        if archivo.endswith(".desktop"):
+            lanzador = leer_lanzador(os.path.join(carpeta, archivo), archivo, "usuario")
+            if lanzador and lanzador.exec:
+                resultado.append(lanzador)
+    return resultado
+
+
+def inicio_de(lanzador, entradas=None):
+    """Entradas de inicio automático que abren el mismo programa que el lanzador."""
+    entradas = lanzadores_de_inicio() if entradas is None else entradas
+    propios = set()
+    for candidato in (lanzador, lanzador.original):
+        if candidato is not None:
+            propios |= programas_de(candidato.exec)
+    if not propios:
+        return []
+    return [e for e in entradas if propios & programas_de(e.exec)]
+
+
+def generar_inicio(entrada, escala, metodo, version_gtk=""):
+    """Como generar_copia, pero para una entrada de inicio: se guarda en su sitio."""
+    propuesta = generar_copia(entrada, escala, metodo, version_gtk)
+    propuesta.ruta_destino = entrada.ruta
+    return propuesta

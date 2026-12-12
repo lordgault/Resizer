@@ -30,6 +30,9 @@ finish-args:
   - --filesystem=xdg-data/applications
   # Papelera del usuario, para «Quitar ajuste» (v0.2.1: la de GIO falla en Flatpak).
   - --filesystem=xdg-data/Trash
+  # v0.4: inicio automático (~/.config/autostart), para que la escala llegue también
+  # a las apps que arrancan solas al iniciar sesión, como pCloud.
+  - --filesystem=xdg-config/autostart
 
 modules:
   - name: resizer
