@@ -30,9 +30,11 @@ from lanzadores import (  # noqa: E402
     enviar_a_papelera, icono_de_appimage, lanzador_de_programa, lanzador_desde_archivo,
     lanzador_para_programa, preparar_quitar, reescribir_sin_escala, restaurar_respaldo,
     generar_inicio, inicio_activo, inicio_de,
+    es_inicio_propio, generar_inicio_propio, inicio_propio, lanzadores_de_inicio,
+    preparar_quitar_propio, Quitar,
 )
 
-VERSION = "0.4"
+VERSION = "0.5"
 
 # Tamaño de la ventana entre usos (petición del usuario, 11-12-2026).
 ARCHIVO_VENTANA = os.path.join(
@@ -157,6 +159,8 @@ class Ventana(Adw.ApplicationWindow):
         self.propuesta = None
         self.inicios = []            # v0.4: entradas de inicio automático de la app
         self.propuestas_inicio = []
+        self.propio = None           # v0.5: arranque propio de Resizer para la app
+        self.propuesta_propio = None
         self._rellenando = False
 
         # --- Lista de apps (izquierda) ---
@@ -468,7 +472,15 @@ class Ventana(Adw.ApplicationWindow):
             texto_ajuste = _("Ninguno")
         grupo_app.add(self._fila_info(_("Ajuste de escala actual"), texto_ajuste))
         # v0.4: la app arranca sola al iniciar sesión.
-        self.inicios = inicio_de(lanzador)
+        entradas = lanzadores_de_inicio()
+        # v0.5: el arranque propio de Resizer va aparte; nunca se trata como de la app.
+        self.propio = inicio_propio(entradas, lanzador)
+        self.inicios = [e for e in inicio_de(lanzador, entradas) if not es_inicio_propio(e)]
+        if self.propio is not None:
+            grupo_app.add(self._fila_info(
+                _("Arranque con escala de Resizer"),
+                f"{anfitrion.mostrar(self.propio.ruta)}  "
+                f"[{coma(self.propio.escala_resizer or '?')}]"))
         for entrada in self.inicios:
             if entrada.escala_resizer:
                 estado = _("con escala {escala} (puesta por Resizer)").format(
@@ -480,7 +492,8 @@ class Ventana(Adw.ApplicationWindow):
             grupo_app.add(self._fila_info(
                 _("Arranca sola al iniciar sesión"),
                 f"{anfitrion.mostrar(entrada.ruta)}  [{estado}]",
-                _("Al guardar, la escala se pone también aquí.") if inicio_activo(entrada) else ""))
+                _("Al guardar, la escala se pone también aquí, salvo que actives «Abrir al iniciar "
+                  "sesión con esta escala».") if inicio_activo(entrada) else ""))
         if lanzador.origen == "nuevo":
             nombre = Adw.EntryRow(title=_("Nombre en el menú"))
             nombre.set_text(lanzador.nombre)
@@ -510,7 +523,15 @@ class Ventana(Adw.ApplicationWindow):
         self.metodo = Adw.ComboRow(title=_("Método"), model=opciones)
         self.metodo.set_subtitle(_("El automático sale del tipo detectado"))
         self.metodo.connect("notify::selected", lambda *_: self._recalcular())
+        # v0.5: arranque propio de Resizer.
+        self.arranque = Adw.SwitchRow(title=_("Abrir al iniciar sesión con esta escala"))
+        self.arranque.set_subtitle(_("Resizer crea su propio archivo de inicio automático. Úsalo si la "
+                                     "app quita la escala de su propio arranque (pasa con pCloud): "
+                                     "desactiva antes el arranque en los ajustes de la app."))
+        self.arranque.set_active(self.propio is not None)
+        self.arranque.connect("notify::active", lambda *_: self._recalcular())
         grupo_ajuste.add(self.metodo)
+        grupo_ajuste.add(self.arranque)
         caja.append(grupo_ajuste)
 
         # Resultado
@@ -562,10 +583,15 @@ class Ventana(Adw.ApplicationWindow):
         metodo, det = self._metodo_elegido()
         self.propuesta = generar_copia(self.actual, escala, metodo, det.version)
         p = self.propuesta
+        # v0.5: con el arranque propio no se tocan los archivos de inicio de la app.
+        activos = [e for e in self.inicios if inicio_activo(e)]
+        propio_activo = self.arranque.get_active()
+        self.propuesta_propio = None
+        if propio_activo and p.texto:
+            self.propuesta_propio = generar_inicio_propio(self.actual, escala, metodo, det.version)
         # v0.4: también las entradas de inicio automático que estén activas.
-        self.propuestas_inicio = [] if not p.texto else [
-            pi for pi in (generar_inicio(e, escala, metodo, det.version)
-                          for e in self.inicios if inicio_activo(e))
+        self.propuestas_inicio = [] if (not p.texto or propio_activo) else [
+            pi for pi in (generar_inicio(e, escala, metodo, det.version) for e in activos)
             if pi.texto]
 
         hijo = self.caja_resultado.get_first_child()
@@ -589,6 +615,34 @@ class Ventana(Adw.ApplicationWindow):
         destino.add_css_class("dim-label")
         destino.add_css_class("caption")
         self.caja_resultado.append(destino)
+        if self.propuesta_propio is not None and self.propuesta_propio.texto:
+            self.caja_resultado.append(self._titulo_pequeno(
+                _("Arranque de Resizer: línea Exec= con {escala}").format(
+                    escala=coma(formato_escala(escala)))))
+            self.caja_resultado.append(etiqueta_codigo(self.propuesta_propio.exec_despues))
+            otro = Gtk.Label(label=_("Se guardaría en: {ruta}").format(
+                ruta=anfitrion.mostrar(self.propuesta_propio.ruta_destino)),
+                xalign=0, wrap=True, selectable=True)
+            otro.add_css_class("dim-label")
+            otro.add_css_class("caption")
+            self.caja_resultado.append(otro)
+        avisos_inicio = []
+        if propio_activo and activos:
+            avisos_inicio.append(_("La app también tiene su propio arranque ({rutas}). Desactívalo en "
+                                   "los ajustes de la app para que no arranque dos veces, una sin "
+                                   "escala.").format(
+                rutas=", ".join(anfitrion.mostrar(e.ruta) for e in activos)))
+        elif not propio_activo and self.propio is not None:
+            avisos_inicio.append(_("Al guardar, el arranque con escala de Resizer irá a la papelera."))
+        elif activos:
+            avisos_inicio.append(_("Algunas apps, como pCloud, reescriben su archivo de inicio al "
+                                   "arrancar y quitan la escala. Si te pasa, desactiva su arranque "
+                                   "en los ajustes de la app y activa «Abrir al iniciar sesión con "
+                                   "esta escala»."))
+        for aviso in avisos_inicio:
+            etiqueta = Gtk.Label(label="⚠ " + aviso, xalign=0, wrap=True)
+            etiqueta.add_css_class("warning")
+            self.caja_resultado.append(etiqueta)
         for pi in self.propuestas_inicio:
             self.caja_resultado.append(self._titulo_pequeno(
                 _("Inicio automático: línea Exec= con {escala}").format(
@@ -621,6 +675,11 @@ class Ventana(Adw.ApplicationWindow):
             lanzador.origen == "usuario" and lanzador.escala_resizer)
         inicios = list(self.propuestas_inicio)
         inicio_ajeno = [pi for pi in inicios if not pi.lanzador.escala_resizer]
+        # v0.5: el arranque propio se guarda con los demás; si se ha desactivado, a la papelera.
+        if self.propuesta_propio is not None and self.propuesta_propio.texto:
+            inicios.append(self.propuesta_propio)
+        elif self.propio is not None and not self.arranque.get_active():
+            inicios.append(preparar_quitar_propio(self.propio))
         if not sobrescribe_ajena and not inicio_ajeno:
             self._guardar(p, inicios)
             return
@@ -685,18 +744,21 @@ class Ventana(Adw.ApplicationWindow):
         fallo_inicio = ""
         for pi in inicios:
             try:
+                if isinstance(pi, Quitar):
+                    self._ejecutar_quitar(pi)   # v0.5: arranque propio desactivado
+                    continue
                 ruta_inicio = guardar_copia(pi, prefijo_respaldo="inicio-")
                 with open(ruta_inicio, encoding="utf-8") as f:
                     if f.read() != pi.texto:
                         comprobado = False
-            except (OSError, ValueError) as error:
+            except (GLib.Error, OSError, ValueError) as error:
                 fallo_inicio = _("No se ha podido poner la escala en el inicio automático: "
                                  "{error}").format(error=error)
         if fallo_inicio:
             self._toast(fallo_inicio)
         elif not comprobado:
             self._toast(_("Guardado, pero al leerlo no coincide con lo previsto."))
-        elif inicios:
+        elif any(not isinstance(pi, Quitar) for pi in inicios):
             self._toast(_("Guardado, también en el inicio automático. Si la app ya está abierta "
                           "(por ejemplo, en la bandeja), ciérrala del todo y vuelve a abrirla."))
         else:
@@ -707,7 +769,13 @@ class Ventana(Adw.ApplicationWindow):
         try:
             plan = preparar_quitar(self.actual)
             # v0.4: también las entradas de inicio automático con la escala de Resizer.
-            planes_inicio = [preparar_quitar(e) for e in inicio_de(self.actual) if e.escala_resizer]
+            entradas = lanzadores_de_inicio()
+            planes_inicio = [preparar_quitar(e) for e in inicio_de(self.actual, entradas)
+                             if e.escala_resizer and not es_inicio_propio(e)]
+            # v0.5: el arranque propio de Resizer, a la papelera.
+            propio = inicio_propio(entradas, self.actual)
+            if propio is not None:
+                planes_inicio.append(preparar_quitar_propio(propio))
         except ValueError as error:
             self._toast(str(error))
             return

@@ -64,6 +64,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.5" date="2026-12-12">
+      <description>
+        <p>New option “Open at login with this scale”: Resizer creates its own autostart entry with the scale, for apps such as pCloud that rewrite their own autostart file and remove it. Backups now keep symbolic links as links.</p>
+      </description>
+    </release>
     <release version="0.4" date="2026-12-12">
       <description>
         <p>Apps that start automatically at login, such as pCloud, also get the scale: Resizer sets it in their autostart entry too, with a backup, and “Remove Adjustment” undoes it.</p>

@@ -19,6 +19,8 @@ Funciones que usará la ventana:
   - restaurar_respaldo(quitar): «Quitar ajuste» deja el lanzador de antes (v0.2.4)
   - lanzadores_de_inicio(), inicio_de(lanzador), generar_inicio(...): la escala también
     en el inicio automático, ~/.config/autostart (v0.4)
+  - generar_inicio_propio(...), inicio_propio(entradas, lanzador): arranque propio de
+    Resizer con escala, para apps que reescriben su propio archivo de inicio (v0.5)
 """
 
 import locale
@@ -53,6 +55,8 @@ CLAVE_RESIZER = "X-Resizer-Escala"
 CLAVE_RESPALDO = "X-Resizer-Respaldo"   # v0.2.4: copia de lo que había antes
 # Marca de los lanzadores que Resizer crea desde cero para un programa (v0.1.4).
 CLAVE_CREADO = "X-Resizer-Creado"
+# v0.5: en el arranque propio de Resizer, el lanzador del menú del que sale.
+CLAVE_LANZADOR = "X-Resizer-Lanzador"
 
 
 # ---------------------------------------------------------------------------
@@ -487,10 +491,16 @@ def guardar_copia(propuesta, carpeta_respaldos=None, prefijo_respaldo=""):
             while os.path.lexists(respaldo):
                 respaldo = os.path.join(carpeta_respaldos, f"{nombre}-{n}")
                 n += 1
-            shutil.copy2(destino, respaldo)
-            with open(destino, "rb") as a, open(respaldo, "rb") as b:
-                if a.read() != b.read():
-                    raise OSError(_("la copia de seguridad no coincide con el original; no se guarda nada"))
+            if os.path.islink(destino):
+                # v0.5: si es un enlace, se guarda el enlace, no el archivo al que apunta.
+                os.symlink(os.readlink(destino), respaldo)
+                igual = os.readlink(respaldo) == os.readlink(destino)
+            else:
+                shutil.copy2(destino, respaldo)
+                with open(destino, "rb") as a, open(respaldo, "rb") as b:
+                    igual = a.read() == b.read()
+            if not igual:
+                raise OSError(_("la copia de seguridad no coincide con el original; no se guarda nada"))
     if respaldo:
         propuesta.texto = _con_respaldo(propuesta.texto, respaldo)
     os.makedirs(os.path.dirname(destino), exist_ok=True)
@@ -526,7 +536,7 @@ def preparar_quitar(lanzador):
         raise ValueError(_("Solo se puede quitar el ajuste de copias hechas por Resizer."))
     respaldo = _valor_clave(lanzador.lineas, CLAVE_RESPALDO)
     if respaldo:
-        if not os.path.isfile(respaldo):
+        if not os.path.lexists(respaldo):
             raise ValueError(_("No encuentro la copia de seguridad {ruta}: no se quita nada para no "
                                "perder el lanzador.").format(ruta=anfitrion.mostrar(respaldo)))
         return Quitar(
@@ -580,7 +590,7 @@ def restaurar_respaldo(quitar):
     if quitar.accion != "restaurar" or not quitar.respaldo:
         raise ValueError(_("Este lanzador no tiene copia de seguridad."))
     temporal = quitar.ruta + ".resizer-tmp"
-    shutil.copy2(quitar.respaldo, temporal)
+    shutil.copy2(quitar.respaldo, temporal, follow_symlinks=False)  # v0.5: enlaces tal cual
     os.replace(temporal, quitar.ruta)
     return quitar.ruta
 
@@ -933,3 +943,79 @@ def generar_inicio(entrada, escala, metodo, version_gtk=""):
     propuesta = generar_copia(entrada, escala, metodo, version_gtk)
     propuesta.ruta_destino = entrada.ruta
     return propuesta
+
+
+# ---------------------------------------------------------------------------
+# Arranque propio de Resizer (v0.5, 12-12-2026)
+# ---------------------------------------------------------------------------
+# pCloud reescribe ~/.config/autostart/pcloud.desktop unos segundos después de
+# arrancar y le quita la escala; si se desactiva su arranque en sus ajustes,
+# borra ese archivo (visto en el PC del usuario, 12-12-2026). Por eso Resizer
+# puede crear su propio archivo de inicio, con otro nombre, que la app no toca
+# (lo más probable; comprobado solo con pCloud).
+
+def es_inicio_propio(lanzador):
+    return any(l.strip() == f"{CLAVE_CREADO}=true" for l in lanzador.lineas) and \
+        bool(_valor_clave(lanzador.lineas, CLAVE_LANZADOR))
+
+
+def id_inicio_propio(lanzador):
+    """Nombre del archivo de inicio propio: resizer-<id del lanzador>."""
+    return lanzador.id if lanzador.id.startswith("resizer-") else "resizer-" + lanzador.id
+
+
+def inicio_propio(entradas, lanzador):
+    """El arranque propio de Resizer para este lanzador, o None."""
+    for entrada in entradas:
+        if es_inicio_propio(entrada) and _valor_clave(entrada.lineas, CLAVE_LANZADOR) == lanzador.id:
+            return entrada
+    return None
+
+
+def generar_inicio_propio(lanzador, escala, metodo, version_gtk=""):
+    """Propuesta del arranque propio con escala. No escribe nada.
+
+    La línea Exec es la misma que tendría la copia del menú con esa escala.
+    """
+    base = generar_copia(lanzador, escala, metodo, version_gtk)
+    propuesta = Propuesta(
+        lanzador=lanzador, metodo=metodo, escala=escala, exec_antes="",
+        exec_despues=base.exec_despues, texto="",
+        ruta_destino=os.path.join(CARPETA_INICIO, id_inicio_propio(lanzador)),
+        avisos=[],
+    )
+    if not base.exec_despues:
+        return propuesta
+    # Sin códigos de campo (%U, %f...): al iniciar sesión no se abre ningún archivo.
+    exec_inicio = re.sub(r"\s+%[fFuUdDnNickvm]\b", "", base.exec_despues).strip()
+    propuesta.exec_despues = exec_inicio
+    lineas = [
+        "[Desktop Entry]",
+        "Type=Application",
+        f"Name={lanzador.nombre}",
+        f"Exec={exec_inicio}",
+    ]
+    if lanzador.icono:
+        lineas.append(f"Icon={lanzador.icono}")
+    lineas += [
+        "Terminal=false",
+        "X-GNOME-Autostart-enabled=true",
+        "Comment=" + _("Arranque con escala creado por Resizer"),
+        f"{CLAVE_CREADO}=true",
+        f"{CLAVE_LANZADOR}={lanzador.id}",
+        f"{CLAVE_RESIZER}={formato_escala(escala)}",
+    ]
+    propuesta.texto = "\n".join(lineas) + "\n"
+    return propuesta
+
+
+def preparar_quitar_propio(entrada):
+    """Plan para mandar a la papelera el arranque propio de Resizer (v0.5)."""
+    if not es_inicio_propio(entrada):
+        raise ValueError(_("Ese archivo de inicio no lo creó Resizer."))
+    return Quitar(
+        lanzador=entrada, accion="papelera", ruta=entrada.ruta, texto="",
+        explicacion=_("El arranque con escala que creó Resizer ({ruta}) irá a la papelera: "
+                      "la app ya no se abrirá sola al iniciar sesión desde Resizer.").format(
+            ruta=anfitrion.mostrar(entrada.ruta)),
+    )
