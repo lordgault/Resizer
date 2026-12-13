@@ -66,7 +66,7 @@ python3 -B po/extraer.py
 
 ## Estado
 
-Versión 0.5, probada en Ubuntu con GNOME. No se publica en Flathub.
+Versión 0.5.1, probada en Ubuntu con GNOME. No se publica en Flathub.
 
 ## Licencia
 

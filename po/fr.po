@@ -654,8 +654,8 @@ msgid "¿Quitar el ajuste de escala?"
 msgstr "Retirer le réglage d'échelle ?"
 
 #: resizer.py:787
-msgid "Puede que tengas que cerrar sesión para que el menú de aplicaciones lo note."
-msgstr "Il faudra peut-être fermer la session pour que le menu des applications le remarque."
+msgid "Puede que tengas que cerrar sesión, o reiniciar el equipo, para que el menú de aplicaciones lo note."
+msgstr "Il faudra peut-être fermer la session, ou redémarrer l'ordinateur, pour que le menu des applications le remarque."
 
 #: resizer.py:790 resizer.py:552
 msgid "Quitar ajuste"
@@ -671,8 +671,8 @@ msgid "También en el inicio automático"
 msgstr "Aussi dans le démarrage automatique"
 
 #: resizer.py:809
-msgid "Si el menú no lo nota, cierra sesión y vuelve a entrar."
-msgstr "Si le menu ne le remarque pas, fermez la session et reconnectez-vous."
+msgid "Si el menú no lo nota, cierra sesión y vuelve a entrar, o reinicia el equipo."
+msgstr "Si le menu ne le remarque pas, fermez la session et reconnectez-vous, ou redémarrez l'ordinateur."
 
 #: resizer.py:821
 msgid "Copia enviada a la papelera"

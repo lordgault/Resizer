@@ -64,6 +64,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.5.1" date="2026-12-13">
+      <description>
+        <p>The messages shown after removing an adjustment now say that the applications menu may also need a restart of the computer, not only logging out.</p>
+      </description>
+    </release>
     <release version="0.5" date="2026-12-12">
       <description>
         <p>New option “Open at login with this scale”: Resizer creates its own autostart entry with the scale, for apps such as pCloud that rewrite their own autostart file and remove it. Backups now keep symbolic links as links.</p>

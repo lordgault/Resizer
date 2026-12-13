@@ -34,7 +34,7 @@ from lanzadores import (  # noqa: E402
     preparar_quitar_propio, Quitar,
 )
 
-VERSION = "0.5"
+VERSION = "0.5.1"
 
 # Tamaño de la ventana entre usos (petición del usuario, 11-12-2026).
 ARCHIVO_VENTANA = os.path.join(
@@ -784,8 +784,8 @@ class Ventana(Adw.ApplicationWindow):
             texto += "\n\n" + _("Inicio automático: {explicacion}").format(explicacion=q.explicacion)
         dialogo = Adw.AlertDialog(
             heading=_("¿Quitar el ajuste de escala?"),
-            body=texto + "\n\n" + _("Puede que tengas que cerrar sesión para que el "
-                                       "menú de aplicaciones lo note."))
+            body=texto + "\n\n" + _("Puede que tengas que cerrar sesión, o reiniciar el "
+                                       "equipo, para que el menú de aplicaciones lo note."))
         dialogo.add_response("cancelar", _("Cancelar"))
         dialogo.add_response("quitar", _("Quitar ajuste"))
         dialogo.set_response_appearance("quitar", Adw.ResponseAppearance.DESTRUCTIVE)
@@ -806,7 +806,7 @@ class Ventana(Adw.ApplicationWindow):
             return
         if planes_inicio:
             mensaje += ". " + _("También en el inicio automático")
-        self._toast(mensaje + ". " + _("Si el menú no lo nota, cierra sesión y vuelve a entrar."))
+        self._toast(mensaje + ". " + _("Si el menú no lo nota, cierra sesión y vuelve a entrar, o reinicia el equipo."))
         self._releer(plan.lanzador.id)
 
     @staticmethod

@@ -636,7 +636,7 @@ msgid "¿Quitar el ajuste de escala?"
 msgstr ""
 
 #: resizer.py:787
-msgid "Puede que tengas que cerrar sesión para que el menú de aplicaciones lo note."
+msgid "Puede que tengas que cerrar sesión, o reiniciar el equipo, para que el menú de aplicaciones lo note."
 msgstr ""
 
 #: resizer.py:790 resizer.py:552
@@ -653,7 +653,7 @@ msgid "También en el inicio automático"
 msgstr ""
 
 #: resizer.py:809
-msgid "Si el menú no lo nota, cierra sesión y vuelve a entrar."
+msgid "Si el menú no lo nota, cierra sesión y vuelve a entrar, o reinicia el equipo."
 msgstr ""
 
 #: resizer.py:821
