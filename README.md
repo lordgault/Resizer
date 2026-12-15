@@ -29,10 +29,10 @@ Puede que tengas que cerrar sesión y volver a entrar para que el menú de aplic
 
 ## Instalar
 
-Descarga `resizer.flatpak` de la [última versión](https://github.com/lordgault/Resizer/releases/latest) e instálalo:
+Descarga `resizer-v0.5.1.flatpak` de la [última versión](https://github.com/lordgault/Resizer/releases/latest) e instálalo:
 
 ```
-flatpak install resizer.flatpak
+flatpak install resizer-v0.5.1.flatpak
 ```
 
 Necesita el runtime de GNOME 51, que Flatpak descarga de Flathub si no lo tienes.
@@ -47,7 +47,7 @@ Necesita el runtime de GNOME 51, que Flatpak descarga de Flathub si no lo tienes
 
 ```
 flatpak-builder --force-clean --repo=repo builddir flatpak/io.github.lordgault.Resizer.yml
-flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo repo resizer.flatpak io.github.lordgault.Resizer
+flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo repo resizer-v0.5.1.flatpak io.github.lordgault.Resizer
 ```
 
 Para probarlo sin Flatpak (necesita Python 3 con PyGObject, GTK 4 y libadwaita):
@@ -94,6 +94,6 @@ Some apps look too small on high-resolution screens, and GNOME's scaling changes
 
 You may need to log out and back in for GNOME's applications menu to notice changes.
 
-**Install:** download `resizer.flatpak` from the [latest release](https://github.com/lordgault/Resizer/releases/latest) and run `flatpak install resizer.flatpak` (needs the GNOME 51 runtime from Flathub). The Flatpak reads the system **read-only** and writes only to `~/.local/share/applications`, `~/.config/autostart` and the Trash.
+**Install:** download `resizer-v0.5.1.flatpak` from the [latest release](https://github.com/lordgault/Resizer/releases/latest) and run `flatpak install resizer-v0.5.1.flatpak` (needs the GNOME 51 runtime from Flathub). The Flatpak reads the system **read-only** and writes only to `~/.local/share/applications`, `~/.config/autostart` and the Trash.
 
 **Build:** see the commands above. **License:** Copyright © 2026 Patrick. GPL-3.0-or-later, see [LICENSE](LICENSE).
