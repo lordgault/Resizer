@@ -25,7 +25,7 @@ Algunas apps se ven demasiado pequeñas en pantallas de alta resolución, y la e
 - **«Añadir…»** crea un lanzador para programas o AppImages que no tienen, con el icono de la propia AppImage. Si el programa ya tiene lanzador, te lleva a él en lugar de duplicarlo.
 - Interfaz en español, inglés, francés, alemán e italiano, según el idioma del sistema. Las traducciones no están revisadas por hablantes nativos.
 
-Puede que tengas que cerrar sesión y volver a entrar para que el menú de aplicaciones de GNOME note los cambios.
+Puede que tengas que cerrar sesión y volver a entrar, o reiniciar el equipo, para que el menú de aplicaciones de GNOME note los cambios.
 
 ## Instalar
 
@@ -92,7 +92,7 @@ Some apps look too small on high-resolution screens, and GNOME's scaling changes
 - **“Add…”** creates launchers for programs and AppImages that have none, using the AppImage's own icon, without duplicating existing launchers.
 - Interface in Spanish, English, French, German and Italian, following the system language. Translations have not been reviewed by native speakers.
 
-You may need to log out and back in for GNOME's applications menu to notice changes.
+You may need to log out and back in, or restart the computer, for GNOME's applications menu to notice changes.
 
 **Install:** download `resizer-v0.5.1.flatpak` from the [latest release](https://github.com/lordgault/Resizer/releases/latest) and run `flatpak install resizer-v0.5.1.flatpak` (needs the GNOME 51 runtime from Flathub). The Flatpak reads the system **read-only** and writes only to `~/.local/share/applications`, `~/.config/autostart` and the Trash.
 
