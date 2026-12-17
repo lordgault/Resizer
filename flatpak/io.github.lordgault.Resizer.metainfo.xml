@@ -64,6 +64,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.6" date="2026-12-17">
+      <description>
+        <p>Recognises more apps: those started by a launcher script (LibreOffice, Mozilla browsers, Remmina), Qt apps that ship their own qml folder, and Java apps, which get a new whole-number scale method. A built-in list of known apps covers cases that cannot be detected, such as pCloud and Proton VPN (scaled in X11 mode).</p>
+      </description>
+    </release>
     <release version="0.5.1" date="2026-12-13">
       <description>
         <p>The messages shown after removing an adjustment now say that the applications menu may also need a restart of the computer, not only logging out.</p>

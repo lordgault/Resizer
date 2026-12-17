@@ -16,6 +16,8 @@ Algunas apps se ven demasiado pequeñas en pantallas de alta resolución, y la e
   - **Qt**: variable `QT_SCALE_FACTOR` (admite decimales, por ejemplo 1,25).
   - **Electron**: opción `--force-device-scale-factor` (admite decimales).
   - **GTK**: `GDK_SCALE`, solo escalas enteras (1 o 2). En GTK 3 con decimales se usa `GDK_DPI_SCALE`, que solo agranda el texto. GTK 4 no admite decimales por app.
+  - **Java**: `JAVA_TOOL_OPTIONS=-Dsun.java2d.uiScale`, solo escalas enteras (1 o 2).
+- Reconoce también apps que arrancan con un script intermedio (LibreOffice, navegadores de Mozilla, Remmina…) y tiene una lista propia de apps conocidas con ajustes probados (`src/conocidas.py`). Si una app tuya no se reconoce, abre un aviso en GitHub con su nombre y la línea `Exec` de su lanzador.
 - También puedes elegir el método a mano.
 - Guarda el cambio en una **copia** del lanzador en `~/.local/share/applications`; el original del sistema no se toca.
 - Si el único lanzador de una app está en tu carpeta personal, antes de cambiarlo guarda una **copia de seguridad exacta**.
@@ -33,10 +35,10 @@ Hay dos formatos: **Flatpak** (recomendado, funciona en cualquier distribución 
 
 ### Flatpak
 
-Descarga `resizer-v0.5.1.flatpak` de la [última versión](https://github.com/lordgault/Resizer/releases/latest) e instálalo:
+Descarga `resizer-v0.6.flatpak` de la [última versión](https://github.com/lordgault/Resizer/releases/latest) e instálalo:
 
 ```
-flatpak install resizer-v0.5.1.flatpak
+flatpak install resizer-v0.6.flatpak
 ```
 
 Necesita el runtime de GNOME 51, que Flatpak descarga de Flathub si no lo tienes.
@@ -49,11 +51,11 @@ Necesita el runtime de GNOME 51, que Flatpak descarga de Flathub si no lo tienes
 
 ### AppImage
 
-Descarga `resizer-v0.5.1.AppImage` de la [última versión](https://github.com/lordgault/Resizer/releases/latest), dale permiso de ejecución y ábrela:
+Descarga `resizer-v0.6.AppImage` de la [última versión](https://github.com/lordgault/Resizer/releases/latest), dale permiso de ejecución y ábrela:
 
 ```
-chmod +x resizer-v0.5.1.AppImage
-./resizer-v0.5.1.AppImage
+chmod +x resizer-v0.6.AppImage
+./resizer-v0.6.AppImage
 ```
 
 También puedes darle permiso desde el gestor de archivos (Propiedades → «Ejecutable como programa») y abrirla con doble clic.
@@ -70,7 +72,7 @@ También puedes darle permiso desde el gestor de archivos (Propiedades → «Eje
 
 ```
 flatpak-builder --force-clean --repo=repo builddir flatpak/io.github.lordgault.Resizer.yml
-flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo repo resizer-v0.5.1.flatpak io.github.lordgault.Resizer
+flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo repo resizer-v0.6.flatpak io.github.lordgault.Resizer
 ```
 
 **AppImage**, con [appimagetool](https://github.com/AppImage/appimagetool/releases):
@@ -95,7 +97,7 @@ python3 -B po/extraer.py
 
 ## Estado
 
-Versión 0.5.1, probada en Ubuntu con GNOME. Se publica en GitHub como Flatpak y AppImage; no en Flathub.
+Versión 0.6, probada en Ubuntu con GNOME. Se publica en GitHub como Flatpak y AppImage; no en Flathub.
 
 ## Licencia
 
@@ -114,7 +116,7 @@ Some apps look too small on high-resolution screens, and GNOME's scaling changes
 
 > ⚠️ **Made with AI.** Resizer's code, translations, icon and documentation were written by Claude, an AI by Anthropic, following the instructions of Patrick, the project's author, who directed it and tested it on their PC. Review it before use, as with any program.
 
-- Detects what each app is built with (Qt, GTK, Electron…) and picks how to scale it: `QT_SCALE_FACTOR` for Qt, `--force-device-scale-factor` for Electron, `GDK_SCALE` for GTK (whole numbers only; GTK 3 with decimals uses `GDK_DPI_SCALE`, text only; GTK 4 has no per-app decimal scaling). You can also choose the method by hand.
+- Detects what each app is built with (Qt, GTK, Electron…) and picks how to scale it: `QT_SCALE_FACTOR` for Qt, `--force-device-scale-factor` for Electron, `GDK_SCALE` for GTK (whole numbers only; GTK 3 with decimals uses `GDK_DPI_SCALE`, text only; GTK 4 has no per-app decimal scaling), `JAVA_TOOL_OPTIONS=-Dsun.java2d.uiScale` for Java (whole numbers only). It also follows launcher scripts (LibreOffice, Mozilla browsers, Remmina…) and keeps its own list of known apps with tested settings (`src/conocidas.py`); if one of your apps isn't recognised, open an issue with its name and its launcher's `Exec` line. You can also choose the method by hand.
 - Saves the change in a **copy** of the launcher in `~/.local/share/applications`; the system's original is never touched. When an app's only launcher is in your home folder, it keeps an **exact backup** first.
 - **“Remove Adjustment”** puts everything back as it was.
 - If the app **starts automatically at login** (like pCloud, which stays in the tray), the scale is also set in its `~/.config/autostart` entry, with a backup. Some apps, such as pCloud, rewrite that file and remove the scale; for them, **“Open at login with this scale”** creates Resizer's own autostart entry instead (turn off the app's own autostart first).
@@ -123,8 +125,8 @@ Some apps look too small on high-resolution screens, and GNOME's scaling changes
 
 You may need to log out and back in, or restart the computer, for GNOME's applications menu to notice changes.
 
-**Install (Flatpak, recommended):** download `resizer-v0.5.1.flatpak` from the [latest release](https://github.com/lordgault/Resizer/releases/latest) and run `flatpak install resizer-v0.5.1.flatpak` (needs the GNOME 51 runtime from Flathub). The Flatpak reads the system **read-only** and writes only to `~/.local/share/applications`, `~/.config/autostart` and the Trash.
+**Install (Flatpak, recommended):** download `resizer-v0.6.flatpak` from the [latest release](https://github.com/lordgault/Resizer/releases/latest) and run `flatpak install resizer-v0.6.flatpak` (needs the GNOME 51 runtime from Flathub). The Flatpak reads the system **read-only** and writes only to `~/.local/share/applications`, `~/.config/autostart` and the Trash.
 
-**Install (AppImage):** download `resizer-v0.5.1.AppImage` from the same release, run `chmod +x resizer-v0.5.1.AppImage` and open it. It is a **lightweight** AppImage that uses your system's Python 3, GTK 4 and **libadwaita 1.5 or newer** (Ubuntu 24.04 has libadwaita 1.5 in its repositories; if missing, install `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-adw-1` on Ubuntu/Debian, or `python3-gobject`, `gtk4` and `libadwaita` on Fedora). It does not need `libfuse2`. It does not add itself to the menu or update itself. The Flatpak and the AppImage keep launcher backups in different folders, so remove an adjustment with the same format you used to make it.
+**Install (AppImage):** download `resizer-v0.6.AppImage` from the same release, run `chmod +x resizer-v0.6.AppImage` and open it. It is a **lightweight** AppImage that uses your system's Python 3, GTK 4 and **libadwaita 1.5 or newer** (Ubuntu 24.04 has libadwaita 1.5 in its repositories; if missing, install `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-adw-1` on Ubuntu/Debian, or `python3-gobject`, `gtk4` and `libadwaita` on Fedora). It does not need `libfuse2`. It does not add itself to the menu or update itself. The Flatpak and the AppImage keep launcher backups in different folders, so remove an adjustment with the same format you used to make it.
 
 **Build:** see the commands above (`sh appimage/construir.sh /path/to/appimagetool-x86_64.AppImage` for the AppImage). **License:** Copyright © 2026 Patrick. GPL-3.0-or-later, see [LICENSE](LICENSE).
