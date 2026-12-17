@@ -15,6 +15,11 @@ v0.1.1 (11-12-2026): correcciones tras probar con las 77 apps del PC del usuario
   estática (Telegram); regla de Java más estricta (LibreOffice salía como Java);
   scripts que llaman a otro programa; scripts de gjs y Python con GTK; apps de
   terminal; versión de GTK en el motivo.
+v0.6 (17-12-2026): método para Java (escala entera); marcas en la carpeta del
+  programa (LibreOffice con GTK 3, navegadores de Mozilla, Qt con carpeta qml);
+  lista propia de apps conocidas (conocidas.py). Probado a mano en el PC del
+  usuario con LibreOffice, Autofirma, Proton Mail Bridge, Mullvad Browser,
+  Remmina y Proton VPN (registro, entradas 76-78).
 
 Función que usará la ventana:
   - detectar(lanzador) -> Deteccion(tipo, metodo, motivo)
@@ -28,20 +33,22 @@ import struct
 from dataclasses import dataclass
 
 import anfitrion
+import conocidas
 from traduccion import _  # noqa: E402  (v0.3)
 from lanzadores import destinos_de_script, ejecutable_de, es_flatpak_run, trozos_exec
 
 # Tipo detectado -> método de escala que usa Resizer.
 # Chromium y CEF aceptan la misma opción que Electron (--force-device-scale-factor).
-METODO_POR_TIPO = {"qt": "qt", "electron": "electron", "chromium": "electron", "gtk": "gtk"}
+METODO_POR_TIPO = {"qt": "qt", "electron": "electron", "chromium": "electron", "gtk": "gtk",
+                   "java": "java"}  # v0.6: java con JAVA_TOOL_OPTIONS (solo escala entera)
 
 
 @dataclass
 class Deteccion:
     tipo: str      # qt, electron, chromium, gtk, java, terminal o desconocido
-    metodo: str    # qt, electron, gtk o '' si no hay método automático
+    metodo: str    # qt, electron, gtk, java o '' si no hay método automático
     motivo: str    # explicación corta de por qué
-    version: str = ""  # versión de GTK ("2", "3", "4") o '' si no se sabe
+    version: str = ""  # versión de GTK ("2", "3", "4", "x11") o '' si no se sabe
 
 
 def _resultado(tipo, motivo, version=""):
@@ -171,6 +178,30 @@ def marcas_chromium(carpeta):
     return ""
 
 
+def marcas_carpeta(carpeta):
+    """(tipo, motivo, version) según lo que hay junto al programa (v0.6).
+
+    Sirve para programas que arrancan con un script y cargan el toolkit
+    después, así que ni sus bibliotecas ni sus scripts lo delatan.
+    """
+    existe = lambda nombre: os.path.exists(anfitrion.local(os.path.join(carpeta, nombre)))
+    # LibreOffice: dibuja con un «plugin» VCL; en GNOME usa el de GTK 3.
+    if existe("libvclplug_gtk3lo.so"):
+        return "gtk", _("LibreOffice con su módulo de GTK 3"), "3"
+    if existe("libvclplug_gtk4lo.so"):
+        return "gtk", _("LibreOffice con su módulo de GTK 4"), "4"
+    if existe("libvclplug_qt6lo.so") or existe("libvclplug_qt5lo.so") or existe("libvclplug_kf5lo.so"):
+        return "qt", _("LibreOffice con su módulo de Qt"), ""
+    # Firefox y sus derivados (Mullvad Browser, Tor Browser...) usan GTK 3.
+    if existe("libxul.so") and existe("libmozgtk.so"):
+        return "gtk", _("navegador de Mozilla (GTK 3)"), "3"
+    # Apps Qt que traen sus propios archivos QML (Proton Mail Bridge).
+    if os.path.isdir(anfitrion.local(os.path.join(carpeta, "qml"))) \
+            and os.path.isdir(anfitrion.local(os.path.join(carpeta, "plugins"))):
+        return "qt", _("trae las carpetas qml y plugins de Qt"), ""
+    return "", "", ""
+
+
 # ---------------------------------------------------------------------------
 # Scripts
 # ---------------------------------------------------------------------------
@@ -235,6 +266,10 @@ def detectar_ejecutable(programa, profundidad=0):
     marca = marcas_chromium(os.path.dirname(real))
     if marca == "electron":
         return _resultado("electron", _("junto a {programa} hay archivos de Electron").format(programa=real))
+    tipo, motivo, version = marcas_carpeta(os.path.dirname(real))
+    if tipo:
+        return _resultado(tipo, _("junto a {programa}: {motivo}").format(programa=real, motivo=motivo),
+                          version)
     tipo, etiqueta = tipo_por_bibliotecas(bibliotecas_elf(real))
     if tipo:
         return _resultado(tipo, _("{programa} usa bibliotecas de {toolkit}").format(programa=real, toolkit=etiqueta),
@@ -361,6 +396,11 @@ def detectar(lanzador):
     trozos = trozos_exec(linea)
     if not trozos:
         return _desconocido(_("el lanzador no tiene línea Exec"))
+    # v0.6: primero, la lista propia de apps conocidas (ajustes probados).
+    conocida = conocidas.buscar(base.id, ejecutable_de(linea)[0])
+    if conocida:
+        return _resultado(conocida["tipo"], _("app conocida: {nombre}").format(nombre=conocida["nombre"]),
+                          conocida["version"])
     flatpak = es_flatpak_run(trozos)
     if flatpak:
         orden = next((t[0].split("=", 1)[1] for t in trozos if t[0].startswith("--command=")), "")

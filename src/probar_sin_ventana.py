@@ -25,7 +25,7 @@ def main():
     p = argparse.ArgumentParser(description="Prueba sin ventana de Resizer (solo lectura).")
     p.add_argument("filtros", nargs="*", help="parte del nombre o del id de las apps")
     p.add_argument("--escala", type=float, default=1.3)
-    p.add_argument("--metodo", choices=["qt", "electron", "gtk"], help="método manual")
+    p.add_argument("--metodo", choices=["qt", "electron", "gtk", "java"], help="método manual")
     p.add_argument("--completo", action="store_true", help="muestra la copia entera")
     p.add_argument("--ocultos", action="store_true", help="incluye lanzadores ocultos")
     args = p.parse_args()

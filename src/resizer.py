@@ -34,7 +34,7 @@ from lanzadores import (  # noqa: E402
     preparar_quitar_propio, Quitar,
 )
 
-VERSION = "0.5.1"
+VERSION = "0.6"
 
 # Tamaño de la ventana entre usos (petición del usuario, 11-12-2026).
 ARCHIVO_VENTANA = os.path.join(
@@ -70,8 +70,8 @@ NOMBRE_ORIGEN = {
     "usuario": _("usuario"), "sistema": _("sistema"), "flatpak": "flatpak", "snap": "snap",
     "nuevo": _("nuevo"), "externo": _("externo"),
 }
-NOMBRE_METODO = {"qt": "Qt", "electron": "Electron", "gtk": "GTK"}
-METODOS_MANUALES = ["qt", "electron", "gtk"]   # posiciones 1, 2 y 3 del desplegable
+NOMBRE_METODO = {"qt": "Qt", "electron": "Electron", "gtk": "GTK", "java": "Java"}
+METODOS_MANUALES = ["qt", "electron", "gtk", "java"]   # posiciones 1 a 4 del desplegable (Java: v0.6)
 
 
 def coma(texto):
@@ -81,7 +81,9 @@ def coma(texto):
 
 def nombre_tipo(det):
     texto = NOMBRE_TIPO.get(det.tipo, det.tipo)
-    if det.tipo == "gtk" and det.version:
+    if det.tipo == "gtk" and det.version == "x11":
+        texto += " (X11)"
+    elif det.tipo == "gtk" and det.version:
         texto += " " + det.version
     return texto
 

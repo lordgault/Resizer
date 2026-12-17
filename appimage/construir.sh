@@ -25,7 +25,7 @@ echo "Resizer $VERSION -> $SALIDA/resizer-v$VERSION.AppImage"
 
 # Los mismos archivos y carpetas que el Flatpak (flatpak/$ID.yml), bajo usr/.
 install -Dm755 "$RAIZ/appimage/AppRun" "$APPDIR/AppRun"
-for archivo in anfitrion.py deteccion.py lanzadores.py resizer.py traduccion.py; do
+for archivo in anfitrion.py conocidas.py deteccion.py lanzadores.py resizer.py traduccion.py; do
     install -Dm644 "$RAIZ/src/$archivo" "$APPDIR/usr/share/resizer/$archivo"
 done
 for idioma in en fr de it; do

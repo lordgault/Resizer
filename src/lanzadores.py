@@ -274,14 +274,19 @@ PATRONES_ESCALA = (
     re.compile(r"^(QT_SCALE_FACTOR|GDK_SCALE|GDK_DPI_SCALE)="),
     re.compile(r"^--env=(QT_SCALE_FACTOR|GDK_SCALE|GDK_DPI_SCALE)="),
     re.compile(r"^--force-device-scale-factor="),
+    # v0.6: Java (Swing/AWT). Solo admite escalas enteras (probado con Autofirma).
+    re.compile(r"^(--env=)?JAVA_TOOL_OPTIONS=-Dsun\.java2d\.uiScale="),
 )
 
 
 def quitar_escala(exec_linea):
     """Quita ajustes de escala anteriores (de Resizer o hechos a mano)."""
     trozos = trozos_exec(exec_linea)
+    con_escala = any(any(p.match(t[0]) for p in PATRONES_ESCALA) for t in trozos)
     for texto, inicio, fin in reversed(trozos):
-        if any(p.match(texto) for p in PATRONES_ESCALA):
+        # v0.6: GDK_BACKEND=x11 solo se quita si va junto a una escala (lo pone Resizer).
+        if any(p.match(texto) for p in PATRONES_ESCALA) \
+                or (con_escala and re.match(r"^(--env=)?GDK_BACKEND=x11$", texto)):
             exec_linea = exec_linea[:inicio] + exec_linea[fin:]
     exec_linea = re.sub(r" {2,}", " ", exec_linea).strip()
     # Un 'env' que se ha quedado sin variables sobra.
@@ -340,7 +345,7 @@ def formato_escala(escala):
 @dataclass
 class Propuesta:
     lanzador: Lanzador
-    metodo: str            # qt, electron o gtk
+    metodo: str            # qt, electron, gtk o java (v0.6)
     escala: float
     exec_antes: str
     exec_despues: str      # '' si no se puede aplicar
@@ -369,8 +374,15 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
             return anadir_opcion(limpia, f"--force-device-scale-factor={valor}")
         if metodo == "gtk":
             if escala == int(escala):
-                return anadir_variable(limpia, "GDK_SCALE", valor)
+                nueva = anadir_variable(limpia, "GDK_SCALE", valor)
+                # v0.6: apps que en Wayland no hacen caso a GDK_SCALE (Proton VPN):
+                # se abren en modo X11, donde sí (probado en el PC del usuario).
+                if version_gtk == "x11" and "GDK_BACKEND=" not in nueva:
+                    nueva = anadir_variable(nueva, "GDK_BACKEND", "x11")
+                return nueva
             return anadir_variable(limpia, "GDK_DPI_SCALE", valor)
+        if metodo == "java":
+            return anadir_variable(limpia, "JAVA_TOOL_OPTIONS", f"-Dsun.java2d.uiScale={valor}")
         return ""
 
     if metodo == "gtk" and escala != int(escala) and version_gtk == "4":
@@ -379,11 +391,21 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
                         "del texto de GNOME, que afecta a todas.").format(
             escala=valor.replace(".", C_("separador decimal", ","))))
         exec_despues = ""
+    elif metodo == "gtk" and escala != int(escala) and version_gtk == "x11":
+        avisos.append(_("Esta app solo cambia de tamaño en modo X11 y con escalas enteras: 1 o 2. "
+                        "No se puede aplicar {escala}.").format(
+            escala=valor.replace(".", C_("separador decimal", ","))))
+        exec_despues = ""
+    elif metodo == "java" and escala != int(escala):
+        avisos.append(_("Las apps de Java solo admiten escalas enteras: 1 o 2. "
+                        "No se puede aplicar {escala}.").format(
+            escala=valor.replace(".", C_("separador decimal", ","))))
+        exec_despues = ""
     elif metodo == "gtk" and escala != int(escala) and version_gtk in ("", "2"):
         avisos.append(_("Versión de GTK desconocida. Se usaría GDK_DPI_SCALE, que solo agranda el "
                         "texto y no funciona en GTK 4."))
         exec_despues = nueva_exec(base.exec)
-    elif metodo not in ("qt", "electron", "gtk"):
+    elif metodo not in ("qt", "electron", "gtk", "java"):
         if base.terminal:
             avisos.append(_("Se abre dentro de una terminal: su tamaño depende de la terminal."))
         else:
@@ -395,6 +417,9 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
     if metodo == "gtk" and escala != int(escala) and version_gtk == "3":
         avisos.append(_("GTK 3 con decimales: GDK_DPI_SCALE solo agranda el texto, no los iconos "
                         "ni los márgenes."))
+    if metodo == "gtk" and version_gtk == "x11" and exec_despues:
+        avisos.append(_("La app se abrirá en modo X11 (GDK_BACKEND=x11), porque en Wayland no "
+                        "hace caso a la escala."))
     if base.dbus:
         avisos.append(_("El lanzador tiene DBusActivatable=true: el escritorio puede abrir la app "
                         "sin usar la línea Exec, y entonces la escala no se aplicaría (no verificado)."))
@@ -766,6 +791,7 @@ def lanzador_de_programa(ruta, lanzadores):
 
 RE_ASIGNACION = re.compile(r"""^\s*(?:export\s+)?([A-Za-z_]\w*)=(?:'([^']*)'|"([^"$`]*)"|([^\s'"$`;]+))\s*$""",
                            re.MULTILINE)
+RE_ORDEN_VARIABLE = re.compile(r"""^\s*"?\$\{?([A-Za-z_]\w*)\}?"?(?=[\s;]|$)""", re.MULTILINE)
 RE_EXEC_SCRIPT = re.compile(r"""^\s*exec\s+(?:-\S+\s+)*(?:"([^"]+)"|'([^']+)'|([^\s"';]+))""", re.MULTILINE)
 
 
@@ -792,12 +818,15 @@ def destinos_de_script(ruta):
         return variables.get(m.group(1) or m.group(2), m.group(0))
 
     destinos = []
-    for m in RE_EXEC_SCRIPT.finditer(texto):
-        destino = next(g for g in m.groups() if g is not None)
+    # v0.6: también «"$VAR" …» como orden, sin exec (remmina-file-wrapper).
+    candidatos = [next(g for g in m.groups() if g is not None) for m in RE_EXEC_SCRIPT.finditer(texto)]
+    candidatos += ["$" + m.group(1) for m in RE_ORDEN_VARIABLE.finditer(texto)
+                   if m.group(1) in variables]
+    for destino in candidatos:
         destino = re.sub(r"\$\{(\w+)\}|\$(\w+)", sustituir, destino)
         if "$" in destino or not os.path.isabs(destino):
             continue
-        if os.path.isfile(anfitrion.local(destino)):
+        if os.path.isfile(anfitrion.local(destino)) and destino not in destinos:
             destinos.append(destino)
     return destinos
 

@@ -38,7 +38,7 @@ modules:
   - name: resizer
     buildsystem: simple
     build-commands:
-      - install -Dm644 -t /app/share/resizer anfitrion.py deteccion.py lanzadores.py resizer.py traduccion.py
+      - install -Dm644 -t /app/share/resizer anfitrion.py conocidas.py deteccion.py lanzadores.py resizer.py traduccion.py
       # v0.3: traducciones (.po). Resizer las lee tal cual, sin compilar: no hace falta msgfmt.
       - install -Dm644 -t /app/share/resizer/po po/en.po po/fr.po po/de.po po/it.po
       - install -Dm755 resizer.sh /app/bin/resizer
