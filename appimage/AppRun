@@ -1,0 +1,39 @@
+#!/bin/sh
+# Arranca Resizer dentro de la AppImage (17-12-2026).
+#
+# Es una AppImage «ligera»: dentro solo van los archivos de Resizer. Usa el
+# Python 3, GTK 4 y libadwaita del sistema, que tiene que tener libadwaita 1.5
+# o posterior (Resizer usa Adw.AlertDialog, que llegó en la 1.5).
+
+AQUI="$(dirname "$(readlink -f "$0")")"
+
+# Para que los programas que arranca Resizer (las AppImage de las que saca el
+# icono con --appimage-extract) no hereden las variables de esta AppImage.
+unset APPDIR APPIMAGE ARGV0 OWD
+
+# El Python del sistema, que es el que tiene PyGObject (GTK y libadwaita).
+# Otro python3 que vaya antes en el PATH (pyenv, conda…) no suele tenerlo.
+PYTHON=/usr/bin/python3
+[ -x "$PYTHON" ] || PYTHON=python3
+
+if ! "$PYTHON" -B -c '
+import sys
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw
+sys.exit(0 if (Adw.get_major_version(), Adw.get_minor_version()) >= (1, 5) else 1)
+' 2>/dev/null; then
+    MENSAJE="Resizer necesita Python 3 con GTK 4 y libadwaita 1.5 o posterior (PyGObject). En Ubuntu y Debian: python3-gi, gir1.2-gtk-4.0 y gir1.2-adw-1. En Fedora: python3-gobject, gtk4 y libadwaita. Si tu sistema no los tiene, usa el .flatpak.
+
+Resizer needs Python 3 with GTK 4 and libadwaita 1.5 or newer (PyGObject). If your system does not have them, use the .flatpak."
+    echo "$MENSAJE" >&2
+    if command -v zenity >/dev/null 2>&1; then
+        zenity --error --title="Resizer" --text="$MENSAJE" 2>/dev/null
+    elif command -v notify-send >/dev/null 2>&1; then
+        notify-send "Resizer" "$MENSAJE"
+    fi
+    exit 1
+fi
+
+exec "$PYTHON" -B "$AQUI/usr/share/resizer/resizer.py" "$@"

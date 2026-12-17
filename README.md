@@ -29,6 +29,10 @@ Puede que tengas que cerrar sesión y volver a entrar, o reiniciar el equipo, pa
 
 ## Instalar
 
+Hay dos formatos: **Flatpak** (recomendado, funciona en cualquier distribución con Flatpak) y **AppImage** (sin instalar nada, pero necesita GTK 4 y libadwaita en el sistema).
+
+### Flatpak
+
 Descarga `resizer-v0.5.1.flatpak` de la [última versión](https://github.com/lordgault/Resizer/releases/latest) e instálalo:
 
 ```
@@ -43,11 +47,36 @@ Necesita el runtime de GNOME 51, que Flatpak descarga de Flathub si no lo tienes
 - Escribe solo en `~/.local/share/applications` (las copias de los lanzadores), en `~/.config/autostart` (inicio automático) y en la papelera.
 - Para leer el icono de una AppImage, la ejecuta con la opción `--appimage-extract`, que extrae archivos sin abrir el programa.
 
+### AppImage
+
+Descarga `resizer-v0.5.1.AppImage` de la [última versión](https://github.com/lordgault/Resizer/releases/latest), dale permiso de ejecución y ábrela:
+
+```
+chmod +x resizer-v0.5.1.AppImage
+./resizer-v0.5.1.AppImage
+```
+
+También puedes darle permiso desde el gestor de archivos (Propiedades → «Ejecutable como programa») y abrirla con doble clic.
+
+- Es una AppImage **ligera**: dentro solo va Resizer. Usa el Python 3, GTK 4 y **libadwaita 1.5 o posterior** de tu sistema. Ubuntu 24.04 ya tiene libadwaita 1.5 en sus repositorios. Si te faltan, instala `python3-gi`, `gir1.2-gtk-4.0` y `gir1.2-adw-1` (Ubuntu y Debian) o `python3-gobject`, `gtk4` y `libadwaita` (Fedora). Si tu sistema no tiene libadwaita 1.5, usa el Flatpak.
+- No necesita `libfuse2`, pero sí FUSE, que traen casi todas las distribuciones.
+- Sin el aislamiento de Flatpak, Resizer tiene los mismos permisos que tu usuario. Igualmente, solo escribe en `~/.local/share/applications`, `~/.config/autostart` y la papelera.
+- La AppImage no se añade sola al menú de aplicaciones ni se actualiza sola.
+- **Si pasas del Flatpak a la AppImage:** las copias de seguridad de los lanzadores se guardan en sitios distintos (el Flatpak, en `~/.var/app/io.github.lordgault.Resizer/data/resizer-respaldos`; la AppImage, en `~/.local/share/resizer-respaldos`). Quita los ajustes con el mismo formato con el que los hiciste, para que «Quitar ajuste» encuentre la copia de seguridad.
+
 ## Construir
+
+**Flatpak:**
 
 ```
 flatpak-builder --force-clean --repo=repo builddir flatpak/io.github.lordgault.Resizer.yml
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo repo resizer-v0.5.1.flatpak io.github.lordgault.Resizer
+```
+
+**AppImage**, con [appimagetool](https://github.com/AppImage/appimagetool/releases):
+
+```
+sh appimage/construir.sh /ruta/a/appimagetool-x86_64.AppImage
 ```
 
 Para probarlo sin Flatpak (necesita Python 3 con PyGObject, GTK 4 y libadwaita):
@@ -66,7 +95,7 @@ python3 -B po/extraer.py
 
 ## Estado
 
-Versión 0.5.1, probada en Ubuntu con GNOME. No se publica en Flathub.
+Versión 0.5.1, probada en Ubuntu con GNOME. Se publica en GitHub como Flatpak y AppImage; no en Flathub.
 
 ## Licencia
 
@@ -94,6 +123,8 @@ Some apps look too small on high-resolution screens, and GNOME's scaling changes
 
 You may need to log out and back in, or restart the computer, for GNOME's applications menu to notice changes.
 
-**Install:** download `resizer-v0.5.1.flatpak` from the [latest release](https://github.com/lordgault/Resizer/releases/latest) and run `flatpak install resizer-v0.5.1.flatpak` (needs the GNOME 51 runtime from Flathub). The Flatpak reads the system **read-only** and writes only to `~/.local/share/applications`, `~/.config/autostart` and the Trash.
+**Install (Flatpak, recommended):** download `resizer-v0.5.1.flatpak` from the [latest release](https://github.com/lordgault/Resizer/releases/latest) and run `flatpak install resizer-v0.5.1.flatpak` (needs the GNOME 51 runtime from Flathub). The Flatpak reads the system **read-only** and writes only to `~/.local/share/applications`, `~/.config/autostart` and the Trash.
 
-**Build:** see the commands above. **License:** Copyright © 2026 Patrick. GPL-3.0-or-later, see [LICENSE](LICENSE).
+**Install (AppImage):** download `resizer-v0.5.1.AppImage` from the same release, run `chmod +x resizer-v0.5.1.AppImage` and open it. It is a **lightweight** AppImage that uses your system's Python 3, GTK 4 and **libadwaita 1.5 or newer** (Ubuntu 24.04 has libadwaita 1.5 in its repositories; if missing, install `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-adw-1` on Ubuntu/Debian, or `python3-gobject`, `gtk4` and `libadwaita` on Fedora). It does not need `libfuse2`. It does not add itself to the menu or update itself. The Flatpak and the AppImage keep launcher backups in different folders, so remove an adjustment with the same format you used to make it.
+
+**Build:** see the commands above (`sh appimage/construir.sh /path/to/appimagetool-x86_64.AppImage` for the AppImage). **License:** Copyright © 2026 Patrick. GPL-3.0-or-later, see [LICENSE](LICENSE).
