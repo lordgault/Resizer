@@ -36,9 +36,11 @@ install -Dm644 "$RAIZ/flatpak/$ID.svg" "$APPDIR/usr/share/icons/hicolor/scalable
 install -Dm644 "$RAIZ/flatpak/$ID.metainfo.xml" "$APPDIR/usr/share/metainfo/$ID.metainfo.xml"
 
 # En la raíz de la AppDir: el lanzador y el icono que pide el formato AppImage.
+# appimagetool exige que .DirIcon sea PNG: appimage/$ID.png es el mismo icono
+# convertido a 256x256 con rsvg-convert (17-12-2026).
 cp "$RAIZ/flatpak/$ID.desktop" "$APPDIR/$ID.desktop"
-cp "$RAIZ/flatpak/$ID.svg" "$APPDIR/$ID.svg"
-ln -s "$ID.svg" "$APPDIR/.DirIcon"
+cp "$RAIZ/appimage/$ID.png" "$APPDIR/$ID.png"
+ln -s "$ID.png" "$APPDIR/.DirIcon"
 
 # ARCH: dentro solo hay scripts, así que appimagetool no puede adivinarla.
 # -n: no valida la ficha AppStream (es la sencilla, sin los requisitos de Flathub).
