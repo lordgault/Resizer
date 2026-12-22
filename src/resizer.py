@@ -676,7 +676,8 @@ class Ventana(Adw.ApplicationWindow):
             else:
                 caja.append(cuadro_estado(
                     "estado-bien", pantalla, _("Ajustada a {escala}").format(escala=escala_puesta),
-                    _("Si ya estaba abierta, ciérrala del todo y vuelve a abrirla."), quitar))
+                    _("Si ya estaba abierta, ciérrala del todo. Si al abrirla desde el menú no "
+                      "cambia, cierra sesión y vuelve a entrar."), quitar))
         elif ajuste:
             caja.append(cuadro_estado("estado-aviso", pantalla, _("Ajuste hecho fuera de Resizer"), ajuste))
         elif not det.metodo:
