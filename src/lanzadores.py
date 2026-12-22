@@ -279,6 +279,9 @@ def ejecutable_de(exec_linea):
 # Generar la nueva línea Exec
 # ---------------------------------------------------------------------------
 
+# Versiones de GTK (Deteccion.version) que solo leen GDK_SCALE en modo X11 (v0.8).
+GTK_SOLO_X11 = ("4", "x11")
+
 PATRONES_ESCALA = (
     re.compile(r"^(QT_SCALE_FACTOR|GDK_SCALE|GDK_DPI_SCALE)="),
     re.compile(r"^--env=(QT_SCALE_FACTOR|GDK_SCALE|GDK_DPI_SCALE)="),
@@ -292,10 +295,13 @@ def quitar_escala(exec_linea):
     """Quita ajustes de escala anteriores (de Resizer o hechos a mano)."""
     trozos = trozos_exec(exec_linea)
     con_escala = any(any(p.match(t[0]) for p in PATRONES_ESCALA) for t in trozos)
+    con_x11 = con_escala and any(t[0] == "--env=GDK_BACKEND=x11,wayland" for t in trozos)
     for texto, inicio, fin in reversed(trozos):
         # v0.6: GDK_BACKEND=x11 solo se quita si va junto a una escala (lo pone Resizer).
+        # v0.8: ahora es GDK_BACKEND=x11,wayland, con --socket=x11 en las apps Flatpak.
         if any(p.match(texto) for p in PATRONES_ESCALA) \
-                or (con_escala and re.match(r"^(--env=)?GDK_BACKEND=x11$", texto)):
+                or (con_escala and re.match(r"^(--env=)?GDK_BACKEND=x11(,wayland)?$", texto)) \
+                or (con_x11 and texto == "--socket=x11"):
             exec_linea = exec_linea[:inicio] + exec_linea[fin:]
     exec_linea = re.sub(r" {2,}", " ", exec_linea).strip()
     # Un 'env' que se ha quedado sin variables sobra.
@@ -346,6 +352,32 @@ def anadir_opcion(exec_linea, opcion):
     return exec_linea[:fin] + " " + opcion + exec_linea[fin:]
 
 
+def anadir_modo_x11(exec_linea):
+    """Abre la app GTK en modo X11, el único en el que GTK lee GDK_SCALE (v0.8).
+
+    Si no hay X11, «x11,wayland» deja que se abra en Wayland, sin la escala.
+    En Flatpak hace falta además el permiso para usar X11: muchas apps solo lo
+    piden cuando no hay Wayland (fallback-x11).
+    """
+    if "GDK_BACKEND=" in exec_linea:
+        return exec_linea
+    exec_linea = anadir_variable(exec_linea, "GDK_BACKEND", "x11,wayland")
+    trozos = trozos_exec(exec_linea)
+    flatpak = es_flatpak_run(trozos)
+    if flatpak and not any(t[0] == "--socket=x11" for t in trozos):
+        exec_linea = _insertar(exec_linea, trozos[flatpak[1]][1], "--socket=x11")
+    return exec_linea
+
+
+def sin_modo_x11(exec_linea, version_gtk):
+    """True si la línea lleva GDK_SCALE en una app GTK 4 sin el modo X11.
+
+    Así las dejaba Resizer hasta la v0.6, y en Wayland la escala no se aplica.
+    """
+    return (version_gtk in GTK_SOLO_X11 and "GDK_SCALE=" in exec_linea
+            and "GDK_BACKEND=" not in exec_linea)
+
+
 def formato_escala(escala):
     """1.3 -> '1.3', 2.0 -> '2'."""
     return ("%.2f" % escala).rstrip("0").rstrip(".")
@@ -384,11 +416,9 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
         if metodo == "gtk":
             if escala == int(escala):
                 nueva = anadir_variable(limpia, "GDK_SCALE", valor)
-                # v0.6: apps que en Wayland no hacen caso a GDK_SCALE (Proton VPN):
-                # se abren en modo X11, donde sí (probado en el PC del usuario).
-                if version_gtk == "x11" and "GDK_BACKEND=" not in nueva:
-                    nueva = anadir_variable(nueva, "GDK_BACKEND", "x11")
-                return nueva
+                # GTK 4 no hace caso a GDK_SCALE en Wayland, solo en X11 (probado en
+                # el PC del usuario: Proton VPN en la v0.6 y Relojes en la v0.8).
+                return anadir_modo_x11(nueva) if version_gtk in GTK_SOLO_X11 else nueva
             return anadir_variable(limpia, "GDK_DPI_SCALE", valor)
         if metodo == "java":
             return anadir_variable(limpia, "JAVA_TOOL_OPTIONS", f"-Dsun.java2d.uiScale={valor}")
@@ -426,7 +456,7 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
     if metodo == "gtk" and escala != int(escala) and version_gtk == "3":
         avisos.append(_("GTK 3 con decimales: GDK_DPI_SCALE solo agranda el texto, no los iconos "
                         "ni los márgenes."))
-    if metodo == "gtk" and version_gtk == "x11" and exec_despues:
+    if metodo == "gtk" and version_gtk in GTK_SOLO_X11 and exec_despues:
         avisos.append(_("La app se abrirá en modo X11 (GDK_BACKEND=x11), porque en Wayland no "
                         "hace caso a la escala."))
     if base.dbus and exec_despues:

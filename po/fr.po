@@ -180,128 +180,128 @@ msgstr "le lanceur n'a pas de ligne Exec"
 msgid "app conocida: {nombre}"
 msgstr "application connue : {nombre}"
 
-#: lanzadores.py:398
+#: lanzadores.py:428
 #, python-brace-format
 msgid "GTK 4 no admite escalas con decimales por app: solo 1 o 2 (GDK_SCALE). No se puede aplicar {escala}. Para estas apps queda el ajuste de tamaño del texto de GNOME, que afecta a todas."
 msgstr "GTK 4 n'accepte pas d'échelles décimales par app : seulement 1 ou 2 (GDK_SCALE). Impossible d'appliquer {escala}. Pour ces apps, il reste le réglage de taille du texte de GNOME, qui les affecte toutes."
 
-#: lanzadores.py:401 lanzadores.py:406 lanzadores.py:411 resizer.py:83
+#: lanzadores.py:431 lanzadores.py:436 lanzadores.py:441 resizer.py:83
 msgctxt "separador decimal"
 msgid ","
 msgstr ","
 
-#: lanzadores.py:404
+#: lanzadores.py:434
 #, python-brace-format
 msgid "Esta app solo cambia de tamaño en modo X11 y con escalas enteras: 1 o 2. No se puede aplicar {escala}."
 msgstr "Cette application ne change de taille qu'en mode X11 et avec des échelles entières : 1 ou 2. Impossible d'appliquer {escala}."
 
-#: lanzadores.py:409
+#: lanzadores.py:439
 #, python-brace-format
 msgid "Las apps de Java solo admiten escalas enteras: 1 o 2. No se puede aplicar {escala}."
 msgstr "Les applications Java n'acceptent que des échelles entières : 1 ou 2. Impossible d'appliquer {escala}."
 
-#: lanzadores.py:414
+#: lanzadores.py:444
 msgid "Versión de GTK desconocida. Se usaría GDK_DPI_SCALE, que solo agranda el texto y no funciona en GTK 4."
 msgstr "Version de GTK inconnue. GDK_DPI_SCALE serait utilisé : il n'agrandit que le texte et ne fonctionne pas avec GTK 4."
 
-#: lanzadores.py:419 resizer.py:685
+#: lanzadores.py:449 resizer.py:685
 msgid "Se abre dentro de una terminal: su tamaño depende de la terminal."
 msgstr "S'ouvre dans un terminal : sa taille dépend du terminal."
 
-#: lanzadores.py:421
+#: lanzadores.py:451
 msgid "Sin método automático para este tipo de app: elige el método a mano."
 msgstr "Pas de méthode automatique pour ce type d'app : choisissez la méthode manuellement."
 
-#: lanzadores.py:427
+#: lanzadores.py:457
 msgid "GTK 3 con decimales: GDK_DPI_SCALE solo agranda el texto, no los iconos ni los márgenes."
 msgstr "GTK 3 avec décimales : GDK_DPI_SCALE n'agrandit que le texte, pas les icônes ni les marges."
 
-#: lanzadores.py:430
+#: lanzadores.py:460
 msgid "La app se abrirá en modo X11 (GDK_BACKEND=x11), porque en Wayland no hace caso a la escala."
 msgstr "L'application s'ouvrira en mode X11 (GDK_BACKEND=x11), car sous Wayland elle ignore l'échelle."
 
-#: lanzadores.py:433
+#: lanzadores.py:463
 msgid "GNOME puede abrir esta app sin leer la línea Exec (DBusActivatable=true). En la copia se desactiva para que la escala se aplique."
 msgstr "GNOME peut ouvrir cette app sans lire la ligne Exec (DBusActivatable=true). C’est désactivé dans la copie pour que l’échelle s’applique."
 
-#: lanzadores.py:436
+#: lanzadores.py:466
 msgid "App snap con GTK: no está comprobado que la variable llegue a la app (con Qt sí: probado con VLC)."
 msgstr "App snap avec GTK : il n'est pas vérifié que la variable atteigne l'app (avec Qt, oui : testé avec VLC)."
 
-#: lanzadores.py:562
+#: lanzadores.py:592
 msgid "No hay nada que guardar para este lanzador."
 msgstr "Il n'y a rien à enregistrer pour ce lanceur."
 
-#: lanzadores.py:588
+#: lanzadores.py:618
 msgid "la copia de seguridad no coincide con el original; no se guarda nada"
 msgstr "la sauvegarde ne correspond pas à l'original ; rien n'est enregistré"
 
-#: lanzadores.py:621
+#: lanzadores.py:651
 msgid "Solo se puede quitar el ajuste de copias hechas por Resizer."
 msgstr "On ne peut retirer le réglage que des copies faites par Resizer."
 
-#: lanzadores.py:626
+#: lanzadores.py:656
 #, python-brace-format
 msgid "No encuentro la copia de seguridad {ruta}: no se quita nada para no perder el lanzador."
 msgstr "Sauvegarde {ruta} introuvable : rien n'est retiré, pour ne pas perdre le lanceur."
 
-#: lanzadores.py:632
+#: lanzadores.py:662
 #, python-brace-format
 msgid "La copia de Resizer {ruta} irá a la papelera y en su sitio volverá el lanzador que había antes, tal como estaba (desde la copia de seguridad {respaldo}, que se conserva)."
 msgstr "La copie de Resizer {ruta} ira à la corbeille et le lanceur précédent reviendra à sa place, tel qu'il était (depuis la sauvegarde {respaldo}, qui est conservée)."
 
-#: lanzadores.py:641
+#: lanzadores.py:671
 #, python-brace-format
 msgid "Este lanzador lo creó Resizer: {ruta} irá a la papelera y la app dejará de salir en el menú. El programa no se toca."
 msgstr "Ce lanceur a été créé par Resizer : {ruta} ira à la corbeille et l'app n'apparaîtra plus dans le menu. Le programme n'est pas modifié."
 
-#: lanzadores.py:648
+#: lanzadores.py:678
 #, python-brace-format
 msgid "La copia {ruta} irá a la papelera. Volverá a mandar el lanzador original ({original}), tal como esté."
 msgstr "La copie {ruta} ira à la corbeille. Le lanceur d'origine ({original}) reprendra la main, tel qu'il est."
 
-#: lanzadores.py:665
+#: lanzadores.py:695
 #, python-brace-format
 msgid "{ruta} es el único lanzador de esta app: si se quitara, la app desaparecería del menú. Se reescribe sin la escala y sin la marca de Resizer."
 msgstr "{ruta} est le seul lanceur de cette app : le retirer la ferait disparaître du menu. Il est réécrit sans l'échelle et sans la marque de Resizer."
 
-#: lanzadores.py:678
+#: lanzadores.py:708
 msgid "Este lanzador no tiene copia de seguridad."
 msgstr "Ce lanceur n'a pas de sauvegarde."
 
-#: lanzadores.py:688
+#: lanzadores.py:718
 msgid "Este lanzador no se reescribe: su copia va a la papelera."
 msgstr "Ce lanceur n'est pas réécrit : sa copie va à la corbeille."
 
-#: lanzadores.py:709
+#: lanzadores.py:739
 msgid "Ese archivo no es un lanzador de aplicación (.desktop con Exec=)."
 msgstr "Ce fichier n'est pas un lanceur d'application (.desktop avec Exec=)."
 
-#: lanzadores.py:743
+#: lanzadores.py:773
 msgid "No encuentro ese archivo."
 msgstr "Fichier introuvable."
 
-#: lanzadores.py:745
+#: lanzadores.py:775
 msgid "Ese archivo no tiene permiso de ejecución. Si es una AppImage, dale permiso en sus Propiedades («Ejecutar como un programa») y vuelve a añadirla."
 msgstr "Ce fichier n'a pas le droit d'exécution. Si c'est une AppImage, autorisez-la dans ses Propriétés (« Exécutable comme un programme ») et ajoutez-la de nouveau."
 
-#: lanzadores.py:758
+#: lanzadores.py:788
 msgid "Lanzador creado por Resizer"
 msgstr "Lanceur créé par Resizer"
 
-#: lanzadores.py:815
+#: lanzadores.py:845
 msgid "No hay un nombre libre en la papelera."
 msgstr "Aucun nom libre dans la corbeille."
 
-#: lanzadores.py:1094
+#: lanzadores.py:1124
 msgid "Arranque con escala creado por Resizer"
 msgstr "Démarrage avec échelle créé par Resizer"
 
-#: lanzadores.py:1106
+#: lanzadores.py:1136
 msgid "Ese archivo de inicio no lo creó Resizer."
 msgstr "Ce fichier de démarrage n’a pas été créé par Resizer."
 
-#: lanzadores.py:1109
+#: lanzadores.py:1139
 #, python-brace-format
 msgid "El arranque con escala que creó Resizer ({ruta}) irá a la papelera: la app ya no se abrirá sola al iniciar sesión desde Resizer."
 msgstr "Le démarrage avec échelle créé par Resizer ({ruta}) ira à la corbeille : Resizer n’ouvrira plus l’application à l’ouverture de session."
@@ -527,8 +527,8 @@ msgid "Ajustada a {escala}, pero puede no aplicarse"
 msgstr "Ajustée à {escala}, mais l’échelle peut ne pas s’appliquer"
 
 #: resizer.py:674
-msgid "Esta copia es de una versión anterior de Resizer. Pulsa «Guardar» para rehacerla y que GNOME no se salte la escala."
-msgstr "Cette copie vient d’une version antérieure de Resizer. Appuyez sur « Enregistrer » pour la refaire, afin que GNOME n’ignore pas l’échelle."
+msgid "Esta copia es de una versión anterior de Resizer. Pulsa «Guardar» para rehacerla y que la escala se aplique."
+msgstr "Cette copie vient d’une version antérieure de Resizer. Appuyez sur « Enregistrer » pour la refaire, afin que l’échelle soit appliquée."
 
 #: resizer.py:678
 #, python-brace-format

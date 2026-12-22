@@ -33,7 +33,7 @@ from lanzadores import (  # noqa: E402
     lanzador_para_programa, preparar_quitar, reescribir_sin_escala, restaurar_respaldo,
     generar_inicio, inicio_activo, inicio_de,
     es_inicio_propio, generar_inicio_propio, inicio_propio, lanzadores_de_inicio,
-    preparar_quitar_propio, Quitar, reunir_respaldos,
+    preparar_quitar_propio, Quitar, reunir_respaldos, sin_modo_x11,
 )
 
 VERSION = "0.8"
@@ -667,12 +667,12 @@ class Ventana(Adw.ApplicationWindow):
         if escala_puesta:
             quitar = Gtk.Button(label=_("Quitar ajuste"))
             quitar.connect("clicked", self._al_quitar)
-            if lanzador.dbus:
+            if lanzador.dbus or sin_modo_x11(lanzador.exec, det.version):
                 caja.append(cuadro_estado(
                     "estado-aviso", "dialog-warning-symbolic",
                     _("Ajustada a {escala}, pero puede no aplicarse").format(escala=escala_puesta),
                     _("Esta copia es de una versión anterior de Resizer. Pulsa «Guardar» para "
-                      "rehacerla y que GNOME no se salte la escala."), quitar))
+                      "rehacerla y que la escala se aplique."), quitar))
             else:
                 caja.append(cuadro_estado(
                     "estado-bien", pantalla, _("Ajustada a {escala}").format(escala=escala_puesta),
