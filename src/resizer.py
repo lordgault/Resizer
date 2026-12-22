@@ -667,7 +667,7 @@ class Ventana(Adw.ApplicationWindow):
         if escala_puesta:
             quitar = Gtk.Button(label=_("Quitar ajuste"))
             quitar.connect("clicked", self._al_quitar)
-            if lanzador.dbus or sin_modo_x11(lanzador.exec, det.version):
+            if lanzador.dbus or sin_modo_x11(lanzador.exec):
                 caja.append(cuadro_estado(
                     "estado-aviso", "dialog-warning-symbolic",
                     _("Ajustada a {escala}, pero puede no aplicarse").format(escala=escala_puesta),

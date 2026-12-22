@@ -279,9 +279,6 @@ def ejecutable_de(exec_linea):
 # Generar la nueva línea Exec
 # ---------------------------------------------------------------------------
 
-# Versiones de GTK (Deteccion.version) que solo leen GDK_SCALE en modo X11 (v0.8).
-GTK_SOLO_X11 = ("4", "x11")
-
 PATRONES_ESCALA = (
     re.compile(r"^(QT_SCALE_FACTOR|GDK_SCALE|GDK_DPI_SCALE)="),
     re.compile(r"^--env=(QT_SCALE_FACTOR|GDK_SCALE|GDK_DPI_SCALE)="),
@@ -369,13 +366,12 @@ def anadir_modo_x11(exec_linea):
     return exec_linea
 
 
-def sin_modo_x11(exec_linea, version_gtk):
-    """True si la línea lleva GDK_SCALE en una app GTK 4 sin el modo X11.
+def sin_modo_x11(exec_linea):
+    """True si la línea agranda con GDK_SCALE pero sin el modo X11.
 
     Así las dejaba Resizer hasta la v0.6, y en Wayland la escala no se aplica.
     """
-    return (version_gtk in GTK_SOLO_X11 and "GDK_SCALE=" in exec_linea
-            and "GDK_BACKEND=" not in exec_linea)
+    return bool(re.search(r"\bGDK_SCALE=(?!1(\s|$))", exec_linea)) and "GDK_BACKEND=" not in exec_linea
 
 
 def formato_escala(escala):
@@ -416,9 +412,10 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
         if metodo == "gtk":
             if escala == int(escala):
                 nueva = anadir_variable(limpia, "GDK_SCALE", valor)
-                # GTK 4 no hace caso a GDK_SCALE en Wayland, solo en X11 (probado en
-                # el PC del usuario: Proton VPN en la v0.6 y Relojes en la v0.8).
-                return anadir_modo_x11(nueva) if version_gtk in GTK_SOLO_X11 else nueva
+                # GTK no hace caso a GDK_SCALE en Wayland, solo en X11 (probado en el PC
+                # del usuario: Proton VPN en la v0.6; Relojes, GTK 4, y Brasero, GTK 3,
+                # en la v0.8). A escala 1 no hace falta cambiar de modo.
+                return anadir_modo_x11(nueva) if escala > 1 else nueva
             return anadir_variable(limpia, "GDK_DPI_SCALE", valor)
         if metodo == "java":
             return anadir_variable(limpia, "JAVA_TOOL_OPTIONS", f"-Dsun.java2d.uiScale={valor}")
@@ -456,7 +453,7 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
     if metodo == "gtk" and escala != int(escala) and version_gtk == "3":
         avisos.append(_("GTK 3 con decimales: GDK_DPI_SCALE solo agranda el texto, no los iconos "
                         "ni los márgenes."))
-    if metodo == "gtk" and version_gtk in GTK_SOLO_X11 and exec_despues:
+    if metodo == "gtk" and escala > 1 and escala == int(escala) and exec_despues:
         avisos.append(_("La app se abrirá en modo X11 (GDK_BACKEND=x11), porque en Wayland no "
                         "hace caso a la escala."))
     if base.dbus and exec_despues:
