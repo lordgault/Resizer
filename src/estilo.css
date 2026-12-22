@@ -1,0 +1,47 @@
+/* Resizer (v0.8): tema oscuro con acento rojo, el mismo estilo que AE-5 Control
+   (https://github.com/lordgault/AE5Control, GPL-3.0-or-later, del mismo autor). */
+@define-color accent_bg_color #e3202d;
+@define-color accent_color #ff7a82;
+@define-color accent_fg_color #ffffff;
+@define-color window_bg_color #141518;
+@define-color view_bg_color #141518;
+@define-color headerbar_bg_color #16171a;
+@define-color sidebar_bg_color #18191d;
+@define-color card_bg_color #1e2025;
+@define-color dialog_bg_color #1e2025;
+@define-color popover_bg_color #24262c;
+
+/* Barra lateral */
+.lateral { background-color: @sidebar_bg_color; border-right: 1px solid alpha(white, 0.07); }
+.lateral list { background-color: transparent; }
+.grupo-lateral { font-size: 0.75em; letter-spacing: 0.1em; opacity: 0.65; margin: 14px 8px 4px; }
+.navigation-sidebar row:selected { background-color: alpha(@accent_bg_color, 0.22); box-shadow: inset 3px 0 0 @accent_bg_color; }
+
+/* Cabecera de cada página */
+.icono-pagina { background-color: alpha(@accent_bg_color, 0.2); border-radius: 10px; padding: 11px; }
+
+/* Cuadro de estado */
+.estado { padding: 18px; }
+.estado-bien { background-image: linear-gradient(90deg, #16261d, #1b1d22); border: 1px solid #1f5a3b; }
+.estado-aviso { background-image: linear-gradient(90deg, #2e2510, #1b1d22); border: 1px solid #6b5212; }
+.icono-estado { padding: 12px; border-radius: 12px; background-color: alpha(white, 0.06); }
+
+/* Fichas de datos */
+flowboxchild { padding: 0; }
+.ficha { padding: 12px 14px; }
+.ficha-valor { font-weight: bold; font-size: 1.15em; }
+.ficha-valor.bien { color: #2fbf71; }
+.ficha-valor.mal { color: @accent_color; }
+
+.valor { font-family: monospace; color: @accent_color; font-size: 1.1em; }
+
+/* Etiquetas redondeadas de la barra de título */
+.etiqueta { padding: 3px 12px; border-radius: 99px; border: 1px solid alpha(white, 0.1); font-size: 0.9em; }
+.etiqueta-bien { background-color: #143524; border-color: #1f5a3b; color: #9fe7bf; }
+.etiqueta-roja { background-color: #3a1518; border-color: #6a2228; color: #ffb3b8; }
+.boton-etiqueta { border-radius: 99px; padding: 3px 14px; border: 1px solid alpha(white, 0.1); font-size: 0.9em; }
+
+.aviso { padding: 12px 14px; border-radius: 12px; background-color: #3a2c0a; color: #f3d48a; }
+.codigo { padding: 10px 14px; }
+
+.barra-estado { font-family: monospace; font-size: 0.85em; opacity: 0.65; padding: 4px 12px; border-top: 1px solid alpha(white, 0.07); }

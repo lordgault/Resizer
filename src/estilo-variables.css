@@ -1,0 +1,14 @@
+/* libadwaita 1.6 y posteriores usan variables CSS y el color de acento del
+   sistema; estas líneas lo sustituyen por los colores de Resizer (v0.8). */
+:root {
+  --accent-bg-color: #e3202d;
+  --accent-color: #ff7a82;
+  --accent-fg-color: #ffffff;
+  --window-bg-color: #141518;
+  --view-bg-color: #141518;
+  --headerbar-bg-color: #16171a;
+  --sidebar-bg-color: #18191d;
+  --card-bg-color: #1e2025;
+  --dialog-bg-color: #1e2025;
+  --popover-bg-color: #24262c;
+}

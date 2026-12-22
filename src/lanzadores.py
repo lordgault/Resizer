@@ -21,6 +21,9 @@ Funciones que usará la ventana:
     en el inicio automático, ~/.config/autostart (v0.4)
   - generar_inicio_propio(...), inicio_propio(entradas, lanzador): arranque propio de
     Resizer con escala, para apps que reescriben su propio archivo de inicio (v0.5)
+  - reunir_respaldos(): copia a la carpeta común las copias de seguridad que el Flatpak
+    guardaba entre sus datos hasta la v0.6 (v0.8)
+  - buscar_respaldo(ruta): dónde está ahora una copia de seguridad (v0.8)
 """
 
 import locale
@@ -36,11 +39,17 @@ CARPETA_USUARIO = os.path.join(
     "applications",
 )
 # v0.2.4: copias de seguridad de los lanzadores ajenos que Resizer sustituye.
-# Dentro de Flatpak, XDG_DATA_HOME es ~/.var/app/<id>/data.
+# v0.8: la misma carpeta para el Flatpak y la AppImage. Dentro de Flatpak,
+# XDG_DATA_HOME es ~/.var/app/<id>/data, que se borra si se desinstala con sus
+# datos; por eso ahí se usa ~/.local/share (permiso xdg-data/resizer-respaldos).
 CARPETA_RESPALDOS = os.path.join(
-    os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
+    (None if anfitrion.EN_FLATPAK else os.environ.get("XDG_DATA_HOME"))
+    or os.path.expanduser("~/.local/share"),
     "resizer-respaldos",
 )
+# Donde las guardaba el Flatpak hasta la v0.6.
+CARPETA_RESPALDOS_FLATPAK = os.path.expanduser(
+    "~/.var/app/io.github.lordgault.Resizer/data/resizer-respaldos")
 
 # v0.4: inicio automático del usuario. Dentro de Flatpak, HOME es la carpeta
 # personal de verdad y el manifiesto da permiso a xdg-config/autostart.
@@ -420,9 +429,9 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
     if metodo == "gtk" and version_gtk == "x11" and exec_despues:
         avisos.append(_("La app se abrirá en modo X11 (GDK_BACKEND=x11), porque en Wayland no "
                         "hace caso a la escala."))
-    if base.dbus:
-        avisos.append(_("El lanzador tiene DBusActivatable=true: el escritorio puede abrir la app "
-                        "sin usar la línea Exec, y entonces la escala no se aplicaría (no verificado)."))
+    if base.dbus and exec_despues:
+        avisos.append(_("GNOME puede abrir esta app sin leer la línea Exec (DBusActivatable=true). "
+                        "En la copia se desactiva para que la escala se aplique."))
     if base.origen == "snap" and metodo == "gtk":
         avisos.append(_("App snap con GTK: no está comprobado que la variable llegue a la app "
                         "(con Qt sí: probado con VLC)."))
@@ -444,6 +453,11 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
                 nuevas.append(linea)
                 continue
             if limpia.startswith(CLAVE_RESIZER + "="):
+                continue
+            # v0.8: con DBusActivatable=true el escritorio puede abrir la app por D-Bus,
+            # sin la línea Exec, y la escala se perdería.
+            if grupo == "Desktop Entry" and re.match(r"DBusActivatable\s*=\s*true$", limpia, re.I):
+                nuevas.append("DBusActivatable=false")
                 continue
             if limpia.startswith("Exec=") and grupo is not None:
                 nuevas.append("Exec=" + nueva_exec(limpia[5:]))
@@ -481,6 +495,52 @@ def _con_respaldo(texto, respaldo):
             lineas.insert(i + 1, f"{CLAVE_RESPALDO}={respaldo}")
             break
     return "\n".join(lineas)
+
+
+def reunir_respaldos(antigua=None, comun=None):
+    """Copia a la carpeta común las copias de seguridad de la carpeta antigua del Flatpak (v0.8).
+
+    No borra ni sustituye nada. Devuelve cuántas ha copiado. Las que no se puedan
+    copiar se dejan donde están: «Quitar ajuste» también las busca allí.
+    """
+    import shutil
+
+    antigua = antigua or CARPETA_RESPALDOS_FLATPAK
+    comun = comun or CARPETA_RESPALDOS
+    copiadas = 0
+    try:
+        nombres = sorted(os.listdir(antigua))
+    except OSError:
+        return 0
+    for nombre in nombres:
+        origen, destino = os.path.join(antigua, nombre), os.path.join(comun, nombre)
+        if os.path.lexists(destino) or (os.path.isdir(origen) and not os.path.islink(origen)):
+            continue
+        temporal = destino + ".resizer-tmp"
+        try:
+            os.makedirs(comun, exist_ok=True)
+            if os.path.lexists(temporal):
+                os.remove(temporal)  # resto de una copia a medias, hecha por Resizer
+            shutil.copy2(origen, temporal, follow_symlinks=False)
+            os.replace(temporal, destino)
+            copiadas += 1
+        except OSError:
+            continue
+    return copiadas
+
+
+def buscar_respaldo(ruta):
+    """Ruta donde está ahora una copia de seguridad, o '' si no aparece (v0.8).
+
+    La marca X-Resizer-Respaldo lleva la ruta de cuando se hizo. Si ya no está
+    ahí, se busca por su nombre en la carpeta común y en la antigua del Flatpak.
+    """
+    nombre = os.path.basename(ruta)
+    for candidata in (ruta, os.path.join(CARPETA_RESPALDOS, nombre),
+                      os.path.join(CARPETA_RESPALDOS_FLATPAK, nombre)):
+        if os.path.lexists(candidata):
+            return candidata
+    return ""
 
 
 def guardar_copia(propuesta, carpeta_respaldos=None, prefijo_respaldo=""):
@@ -561,9 +621,11 @@ def preparar_quitar(lanzador):
         raise ValueError(_("Solo se puede quitar el ajuste de copias hechas por Resizer."))
     respaldo = _valor_clave(lanzador.lineas, CLAVE_RESPALDO)
     if respaldo:
-        if not os.path.lexists(respaldo):
+        encontrado = buscar_respaldo(respaldo)
+        if not encontrado:
             raise ValueError(_("No encuentro la copia de seguridad {ruta}: no se quita nada para no "
                                "perder el lanzador.").format(ruta=anfitrion.mostrar(respaldo)))
+        respaldo = encontrado
         return Quitar(
             lanzador=lanzador, accion="restaurar", ruta=lanzador.ruta, texto="",
             respaldo=respaldo,

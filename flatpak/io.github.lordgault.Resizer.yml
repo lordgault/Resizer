@@ -1,4 +1,4 @@
-# Manifiesto de Flatpak de Resizer (v0.3, 11-12-2026).
+# Manifiesto de Flatpak de Resizer (v0.3, 11-12-2026; al día para la v0.8).
 # Escrito por Claude: según las normas de Flathub consultadas el 11-12-2026, un
 # manifiesto hecho con IA no se puede enviar a Flathub. Sirve para crear el
 # .flatpak que se publica en GitHub (Releases).
@@ -33,12 +33,15 @@ finish-args:
   # v0.4: inicio automático (~/.config/autostart), para que la escala llegue también
   # a las apps que arrancan solas al iniciar sesión, como pCloud.
   - --filesystem=xdg-config/autostart
+  # v0.8: copias de seguridad, en la misma carpeta que usa la AppImage. Fuera de los
+  # datos del Flatpak, para que no se borren al desinstalarlo con sus datos.
+  - --filesystem=xdg-data/resizer-respaldos:create
 
 modules:
   - name: resizer
     buildsystem: simple
     build-commands:
-      - install -Dm644 -t /app/share/resizer anfitrion.py conocidas.py deteccion.py lanzadores.py resizer.py traduccion.py
+      - install -Dm644 -t /app/share/resizer anfitrion.py conocidas.py deteccion.py lanzadores.py resizer.py traduccion.py estilo.css estilo-variables.css
       # v0.3: traducciones (.po). Resizer las lee tal cual, sin compilar: no hace falta msgfmt.
       - install -Dm644 -t /app/share/resizer/po po/en.po po/fr.po po/de.po po/it.po
       - install -Dm755 resizer.sh /app/bin/resizer

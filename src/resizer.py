@@ -1,4 +1,4 @@
-"""Ventana de Resizer (prototipo 0.1, 11-12-2026).
+"""Ventana de Resizer (v0.1, 11-12-2026; aspecto nuevo en la v0.8, 22-12-2026).
 
 GTK 4 + libadwaita. Usa la parte sin ventana (lanzadores.py y deteccion.py),
 que tiene que estar en la misma carpeta.
@@ -7,7 +7,9 @@ Uso (para no dejar caché de Python en la carpeta de pCloud):
   python3 -B resizer.py
 
 Solo escribe al pulsar «Guardar» o «Quitar ajuste», y solo en
-~/.local/share/applications y, desde la v0.4, en ~/.config/autostart. «Quitar ajuste» manda la copia a la papelera.
+~/.local/share/applications y, desde la v0.4, en ~/.config/autostart. Las copias
+de seguridad van a ~/.local/share/resizer-respaldos. «Quitar ajuste» manda la
+copia a la papelera. Los colores están en estilo.css y estilo-variables.css.
 """
 
 import json
@@ -31,10 +33,11 @@ from lanzadores import (  # noqa: E402
     lanzador_para_programa, preparar_quitar, reescribir_sin_escala, restaurar_respaldo,
     generar_inicio, inicio_activo, inicio_de,
     es_inicio_propio, generar_inicio_propio, inicio_propio, lanzadores_de_inicio,
-    preparar_quitar_propio, Quitar,
+    preparar_quitar_propio, Quitar, reunir_respaldos,
 )
 
-VERSION = "0.6"
+VERSION = "0.8"
+AQUI = os.path.dirname(os.path.abspath(__file__))
 
 # Tamaño de la ventana entre usos (petición del usuario, 11-12-2026).
 ARCHIVO_VENTANA = os.path.join(
@@ -70,6 +73,7 @@ NOMBRE_ORIGEN = {
     "usuario": _("usuario"), "sistema": _("sistema"), "flatpak": "flatpak", "snap": "snap",
     "nuevo": _("nuevo"), "externo": _("externo"),
 }
+ESCALA_MINIMA, ESCALA_MAXIMA, PASO_ESCALA = 1.0, 3.0, 0.05
 NOMBRE_METODO = {"qt": "Qt", "electron": "Electron", "gtk": "GTK", "java": "Java"}
 METODOS_MANUALES = ["qt", "electron", "gtk", "java"]   # posiciones 1 a 4 del desplegable (Java: v0.6)
 
@@ -88,13 +92,13 @@ def nombre_tipo(det):
     return texto
 
 
-def icono_de(lanzador):
+def icono_de(lanzador, tamano=32):
     valor = lanzador.icono
     if valor and os.path.isabs(valor) and os.path.exists(anfitrion.local(valor)):
         imagen = Gtk.Image.new_from_file(anfitrion.local(valor))
     else:
         imagen = Gtk.Image.new_from_icon_name(valor or "application-x-executable")
-    imagen.set_pixel_size(32)
+    imagen.set_pixel_size(tamano)
     return imagen
 
 
@@ -120,6 +124,62 @@ def etiqueta_codigo(texto):
     return etiqueta
 
 
+def vaciar(caja):
+    hijo = caja.get_first_child()
+    while hijo:
+        siguiente = hijo.get_next_sibling()
+        caja.remove(hijo)
+        hijo = siguiente
+
+
+def cuadro_estado(clase, icono, titulo, texto, boton=None):
+    """Cuadro grande con el estado de la app o de Resizer (v0.8)."""
+    caja = Gtk.Box(spacing=16, css_classes=["card", "estado"] + ([clase] if clase else []))
+    caja.append(Gtk.Image(icon_name=icono, pixel_size=30, css_classes=["icono-estado"],
+                          valign=Gtk.Align.CENTER))
+    textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
+    textos.append(Gtk.Label(label=titulo, xalign=0, wrap=True, css_classes=["title-3"]))
+    textos.append(Gtk.Label(label=texto, xalign=0, wrap=True, css_classes=["dim-label"]))
+    caja.append(textos)
+    if boton is not None:
+        boton.set_valign(Gtk.Align.CENTER)
+        caja.append(boton)
+    return caja
+
+
+def fichas(datos):
+    """Fila de fichas (título, valor, explicación, clase); en ventanas estrechas, de dos en dos."""
+    flujo = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
+                        min_children_per_line=2, max_children_per_line=4,
+                        column_spacing=12, row_spacing=12)
+    for titulo, valor, explicacion, clase in datos:
+        ficha = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card", "ficha"])
+        # max_width_chars: para que las cuatro quepan en una fila.
+        ficha.append(Gtk.Label(label=titulo, xalign=0, wrap=True, max_width_chars=12,
+                               css_classes=["dim-label", "caption"]))
+        ficha.append(Gtk.Label(label=valor, xalign=0, wrap=True, max_width_chars=12,
+                               css_classes=["ficha-valor"] + ([clase] if clase else [])))
+        texto = Gtk.Label(label=explicacion, xalign=0, wrap=True, max_width_chars=12, lines=3,
+                          ellipsize=Pango.EllipsizeMode.END, tooltip_text=explicacion,
+                          css_classes=["dim-label", "caption"])
+        texto.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        ficha.append(texto)
+        hijo = Gtk.FlowBoxChild(child=ficha, focusable=False)
+        flujo.append(hijo)
+    return flujo
+
+
+def cabecera_pagina(imagen, titulo, subtitulo):
+    caja = Gtk.Box(spacing=14)
+    imagen.set_valign(Gtk.Align.CENTER)
+    caja.append(imagen)
+    textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    textos.append(Gtk.Label(label=titulo, xalign=0, wrap=True, css_classes=["title-1"]))
+    textos.append(Gtk.Label(label=subtitulo, xalign=0, wrap=True, css_classes=["dim-label"]))
+    caja.append(textos)
+    return caja
+
+
 class FilaApp(Adw.ActionRow):
     # Es directamente una fila de la lista: libadwaita 1.9 avisa si un AdwActionRow
     # va dentro de otra fila (visto en el PC del usuario, 11-12-2026).
@@ -129,6 +189,8 @@ class FilaApp(Adw.ActionRow):
         self.set_activatable(True)
         self.imagen = icono_de(lanzador)
         self.add_prefix(self.imagen)
+        self.valor = Gtk.Label(css_classes=["valor"])
+        self.add_suffix(self.valor)
         self.actualizar(None)
 
     def cambiar_icono(self):
@@ -139,9 +201,9 @@ class FilaApp(Adw.ActionRow):
     def actualizar(self, det):
         self.set_title(self.lanzador.nombre)
         partes = [nombre_tipo(det) if det else _("detectando…")]
-        if self.lanzador.escala_resizer:
-            partes.append(_("ajustada a {escala}").format(escala=coma(self.lanzador.escala_resizer)))
-        elif escala_actual(self.lanzador.exec):
+        self.valor.set_label(coma(self.lanzador.escala_resizer))
+        self.valor.set_visible(bool(self.lanzador.escala_resizer))
+        if not self.lanzador.escala_resizer and escala_actual(self.lanzador.exec):
             partes.append(_("con ajuste hecho fuera de Resizer"))
         self.set_subtitle(" · ".join(partes))
 
@@ -165,58 +227,99 @@ class Ventana(Adw.ApplicationWindow):
         self.propuesta_propio = None
         self._rellenando = False
 
-        # --- Lista de apps (izquierda) ---
+        # --- Barra lateral: buscador, Inicio y apps (v0.8: ajustadas y sin ajustar) ---
         self.buscador = Gtk.SearchEntry(placeholder_text=_("Buscar app"))
         self.buscador.set_margin_start(12)
         self.buscador.set_margin_end(12)
-        self.buscador.set_margin_bottom(6)
+        self.buscador.set_margin_top(10)
+        self.buscador.set_margin_bottom(4)
         self.buscador.connect("search-changed", lambda *_: self.lista.invalidate_filter())
+
+        self.lista_inicio = Gtk.ListBox(css_classes=["navigation-sidebar"])
+        caja_inicio = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=6)
+        caja_inicio.append(Gtk.Image.new_from_icon_name("go-home-symbolic"))
+        caja_inicio.append(Gtk.Label(label=_("Inicio"), xalign=0))
+        self.fila_inicio = Gtk.ListBoxRow(child=caja_inicio,
+                                          tooltip_text=_("Volver al inicio de Resizer"))
+        self.lista_inicio.append(self.fila_inicio)
+        self.lista_inicio.connect("row-activated", lambda *_: self._ir_al_inicio(True))
 
         self.lista = Gtk.ListBox()
         self.lista.add_css_class("navigation-sidebar")
         self.lista.set_filter_func(self._filtro)
+        self.lista.set_sort_func(self._orden)
+        self.lista.set_header_func(self._encabezado)
         self.lista.connect("row-selected", self._al_elegir)
-        desplazable = Gtk.ScrolledWindow(vexpand=True)
+        # row-activated: en la ventana estrecha, volver a pulsar la app ya elegida.
+        self.lista.connect("row-activated", lambda *_: self.division.set_show_content(True))
+        desplazable = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         desplazable.set_child(self.lista)
 
         caja_lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         caja_lista.append(self.buscador)
+        caja_lista.append(self.lista_inicio)
         caja_lista.append(desplazable)
-        barra_lista = Adw.ToolbarView()
+        barra_lista = Adw.ToolbarView(css_classes=["lateral"])
+        # La barra de título de la lista solo hace falta en la ventana estrecha.
         barra_lista.add_top_bar(Adw.HeaderBar())
+        barra_lista.set_reveal_top_bars(False)
         barra_lista.set_content(caja_lista)
-        pagina_lista = Adw.NavigationPage(title="Resizer " + VERSION)
-        pagina_lista.set_child(barra_lista)
+        pagina_lista = Adw.NavigationPage(title="Resizer")
+        # WindowHandle: la ventana se puede arrastrar desde la barra lateral.
+        pagina_lista.set_child(Gtk.WindowHandle(child=barra_lista))
 
         # --- Detalle (derecha) ---
         self.avisos_toast = Adw.ToastOverlay()
-        self.detalle = Gtk.ScrolledWindow(vexpand=True)
+        self.detalle = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.avisos_toast.set_child(self.detalle)
-        # Botón «Inicio»: deja de mostrar la app elegida (petición del usuario, 11-12-2026).
-        self.boton_inicio = Gtk.Button(tooltip_text=_("Volver al inicio de Resizer"))
-        self.boton_inicio.set_child(Adw.ButtonContent(icon_name="go-home-symbolic", label=_("Inicio")))
-        self.boton_inicio.connect("clicked", lambda *_: self._ir_al_inicio())
-        self.boton_inicio.set_sensitive(False)
-        cabecera_detalle = Adw.HeaderBar()
-        cabecera_detalle.pack_start(self.boton_inicio)
+        cabecera = Adw.HeaderBar()
+        cabecera.set_title_widget(Adw.WindowTitle(title="Resizer",
+                                                  subtitle=_("Agranda las apps una a una")))
+        anadir = Gtk.Button(css_classes=["boton-etiqueta"], valign=Gtk.Align.CENTER)
+        anadir.set_child(Adw.ButtonContent(icon_name="list-add-symbolic", label=_("Añadir…")))
+        anadir.set_tooltip_text(_("Buscar un lanzador .desktop, un programa o una AppImage "
+                                  "que no esté en la lista"))
+        anadir.connect("clicked", lambda *_: self._elegir_archivo())
+        cabecera.pack_start(anadir)
+        menu = Gio.Menu()
+        menu.append(_("Acerca de Resizer"), "app.acerca")
+        cabecera.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
+                                         tooltip_text=_("Menú")))
+        self.etiqueta_estado = Gtk.Label(css_classes=["etiqueta"], valign=Gtk.Align.CENTER)
+        self.etiqueta_tipo = Gtk.Label(css_classes=["etiqueta", "etiqueta-roja"],
+                                       valign=Gtk.Align.CENTER)
+        etiquetas = Gtk.Box(spacing=8)
+        etiquetas.append(self.etiqueta_tipo)
+        etiquetas.append(self.etiqueta_estado)
+        cabecera.pack_end(etiquetas)
+        self.barra_estado = Gtk.Label(xalign=0, css_classes=["barra-estado"],
+                                      ellipsize=Pango.EllipsizeMode.END)
         barra_detalle = Adw.ToolbarView()
-        barra_detalle.add_top_bar(cabecera_detalle)
+        barra_detalle.add_top_bar(cabecera)
         barra_detalle.set_content(self.avisos_toast)
-        self.pagina_detalle = Adw.NavigationPage(title=_("Elige una app"))
+        barra_detalle.add_bottom_bar(self.barra_estado)
+        self.pagina_detalle = Adw.NavigationPage(title=_("Inicio"))
         self.pagina_detalle.set_child(barra_detalle)
 
-        self.division = Adw.NavigationSplitView()
+        self.division = Adw.NavigationSplitView(min_sidebar_width=260, max_sidebar_width=300)
         self.division.set_sidebar(pagina_lista)
         self.division.set_content(self.pagina_detalle)
         self.set_content(self.division)
 
+        # Ventana mediana: sin las etiquetas de la barra de título, que no caben.
+        mediana = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 900sp"))
+        mediana.add_setter(etiquetas, "visible", False)
+        self.add_breakpoint(mediana)
         # Ventana estrecha: se ve una parte cada vez.
         punto = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 640sp"))
         punto.add_setter(self.division, "collapsed", True)
+        punto.add_setter(barra_lista, "reveal-top-bars", True)
+        punto.add_setter(etiquetas, "visible", False)
         self.add_breakpoint(punto)
 
-        self._pantalla_inicio()
+        reunir_respaldos()   # v0.8: las del Flatpak de antes, a la carpeta común
         self._cargar_lista()
+        self._ir_al_inicio()
 
     # ------------------------------------------------------------------
     # Lista y detección
@@ -229,6 +332,7 @@ class Ventana(Adw.ApplicationWindow):
         return False
 
     def _cargar_lista(self):
+        self.vuelta = getattr(self, "vuelta", 0) + 1   # para descartar detecciones viejas
         self.lanzadores = buscar_lanzadores()
         for lanzador in self.lanzadores:
             fila = FilaApp(lanzador)
@@ -238,11 +342,23 @@ class Ventana(Adw.ApplicationWindow):
         pendientes = list(self.lanzadores)
         threading.Thread(target=self._detectar_todas, args=(pendientes,), daemon=True).start()
 
+    def _volver_a_buscar(self, *_a):   # no «*_»: taparía _()
+        """Lee otra vez los lanzadores del equipo (botón de Inicio, v0.8)."""
+        self.lista.remove_all()
+        self.filas.clear()
+        self.detecciones.clear()
+        self._cargar_lista()
+        self._ir_al_inicio()
+        self._toast(_("{n} apps encontradas").format(n=len(self.filas)))
+
     def _detectar_todas(self, lanzadores):
+        vuelta = self.vuelta
         for lanzador in lanzadores:
+            if vuelta != self.vuelta:
+                return
             if lanzador.id in self.detecciones:
                 continue
-            GLib.idle_add(self._detectada, lanzador.id, self._detectar_una(lanzador))
+            GLib.idle_add(self._detectada, lanzador.id, self._detectar_una(lanzador), vuelta)
 
     @staticmethod
     def _detectar_una(lanzador):
@@ -251,14 +367,37 @@ class Ventana(Adw.ApplicationWindow):
         except Exception as error:  # que una app rara no pare la lista
             return Deteccion("desconocido", "", _("Error al detectar: {error}").format(error=error), "")
 
-    def _detectada(self, id_app, det):
+    def _detectada(self, id_app, det, vuelta):
+        if vuelta != self.vuelta:
+            return False
         self.detecciones.setdefault(id_app, det)
         fila = self.filas.get(id_app)
         if fila:
             fila.actualizar(self.detecciones[id_app])
         if self.actual and self.actual.id == id_app and self.propuesta is None:
             self._mostrar(self.actual)
+        if self.actual is None and len(self.detecciones) >= len(self.filas):
+            self._pantalla_inicio()   # ya se saben todos los tipos: se completa el resumen
         return False
+
+    @staticmethod
+    def _orden(a, b):
+        """Primero las ajustadas por Resizer; dentro de cada grupo, por nombre."""
+        clave = lambda f: (not f.lanzador.escala_resizer, f.lanzador.nombre.lower())
+        return (clave(a) > clave(b)) - (clave(a) < clave(b))
+
+    @staticmethod
+    def _encabezado(fila, anterior):
+        ajustada = bool(fila.lanzador.escala_resizer)
+        if anterior is not None and bool(anterior.lanzador.escala_resizer) == ajustada:
+            fila.set_header(None)
+            return
+        fila.set_header(Gtk.Label(label=_("AJUSTADAS") if ajustada else _("SIN AJUSTAR"),
+                                  xalign=0, css_classes=["grupo-lateral"]))
+
+    def _reordenar(self):
+        self.lista.invalidate_sort()
+        self.lista.invalidate_headers()
 
     def _filtro(self, fila):
         texto = self.buscador.get_text().strip().lower()
@@ -269,6 +408,7 @@ class Ventana(Adw.ApplicationWindow):
     def _al_elegir(self, _lista, fila):
         if fila is None:
             return
+        self.lista_inicio.unselect_all()
         self._mostrar(fila.lanzador)
         self.division.set_show_content(True)
 
@@ -276,46 +416,111 @@ class Ventana(Adw.ApplicationWindow):
     # Detalle de una app
     # ------------------------------------------------------------------
 
-    def _ir_al_inicio(self):
+    def _ir_al_inicio(self, mostrar=False):
         self.actual = None
         self.propuesta = None
         self.lista.unselect_all()
-        self.pagina_detalle.set_title(_("Elige una app"))
-        self.boton_inicio.set_sensitive(False)
+        self.lista_inicio.select_row(self.fila_inicio)
+        self.pagina_detalle.set_title(_("Inicio"))
         self._pantalla_inicio()
-        self.division.set_show_content(False)
+        self.division.set_show_content(mostrar)
+
+    def _ajustadas(self):
+        return sorted((f.lanzador for f in self.filas.values() if f.lanzador.escala_resizer),
+                      key=lambda l: l.nombre.lower())
+
+    def _poner_etiquetas(self, tipo, estado, bien):
+        self.etiqueta_tipo.set_label(tipo)
+        self.etiqueta_estado.set_label(estado)
+        if bien:
+            self.etiqueta_estado.add_css_class("etiqueta-bien")
+        else:
+            self.etiqueta_estado.remove_css_class("etiqueta-bien")
+
+    def _poner_barra_estado(self, extra=""):
+        formato = "Flatpak" if anfitrion.EN_FLATPAK else (
+            "AppImage" if "/.mount_" in AQUI else "Python")
+        texto = _("Resizer {version} · {formato} · {n} apps · ajustadas: {ajustadas}").format(
+            version=VERSION, formato=formato, n=len(self.filas), ajustadas=len(self._ajustadas()))
+        self.barra_estado.set_label(texto + (" · " + extra if extra else ""))
+
+    def _pagina(self):
+        """Caja vertical centrada donde va el contenido de cada página."""
+        caja = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22)
+        caja.set_margin_top(20)
+        caja.set_margin_bottom(24)
+        caja.set_margin_start(14)
+        caja.set_margin_end(14)
+        self.detalle.set_child(Adw.Clamp(maximum_size=720, child=caja))
+        self.detalle.get_vadjustment().set_value(0)
+        return caja
 
     def _pantalla_inicio(self):
-        """Pantalla inicial, con el botón «Añadir» (petición del usuario, 11-12-2026)."""
-        icono = Gtk.Image.new_from_icon_name("preferences-desktop-display-symbolic")
-        icono.set_pixel_size(128)
-        icono.add_css_class("dim-label")
-        titulo = Gtk.Label(label=_("Elige una app de la lista"), wrap=True,
-                           justify=Gtk.Justification.CENTER)
-        titulo.add_css_class("title-1")
-        texto = Gtk.Label(label=_("Verás qué tipo de app es y cómo quedaría su lanzador."),
-                          wrap=True, justify=Gtk.Justification.CENTER)
-        anadir = Gtk.Button(label=_("Añadir…"), halign=Gtk.Align.CENTER)
-        anadir.set_tooltip_text(_("Buscar un lanzador .desktop, un programa o una AppImage "
-                                  "que no esté en la lista"))
-        anadir.add_css_class("pill")
-        anadir.add_css_class("suggested-action")
-        anadir.set_margin_top(12)
+        """Resumen, apps ajustadas y botón «Añadir» (rehecha en la v0.8)."""
+        ajustadas = self._ajustadas()
+        n = len(ajustadas)
+        self._poner_etiquetas(_("{n} apps").format(n=len(self.filas)),
+                              _("✓ Ajustadas: {n}").format(n=n) if n else _("Ninguna ajustada"), n > 0)
+        self._poner_barra_estado()
+        caja = self._pagina()
+        icono = Gtk.Image(icon_name="go-home-symbolic", pixel_size=22, css_classes=["icono-pagina"])
+        caja.append(cabecera_pagina(icono, _("Inicio"),
+                                    _("Tus apps ajustadas y lo que Resizer ha encontrado en el equipo.")))
+
+        buscar = Gtk.Button(label=_("Volver a buscar"))
+        buscar.set_tooltip_text(_("Leer otra vez los lanzadores del equipo"))
+        buscar.connect("clicked", self._volver_a_buscar)
+        if n == 0:
+            titulo = _("Todavía no has ajustado ninguna app")
+        elif n == 1:
+            titulo = _("1 app con la escala cambiada")
+        else:
+            titulo = _("{n} apps con la escala cambiada").format(n=n)
+        caja.append(cuadro_estado("estado-bien" if n else "", "video-display-symbolic", titulo,
+                                  _("Elige una app en la lista para cambiar su tamaño."), buscar))
+
+        listo = len(self.detecciones) >= len(self.filas)
+        con_metodo = sum(1 for i in self.filas if i in self.detecciones and self.detecciones[i].metodo)
+        sin_metodo = len(self.filas) - con_metodo
+        caja.append(fichas([
+            (_("Apps encontradas"), str(len(self.filas)), _("Con lanzador en el menú"), ""),
+            (_("Con método automático"), str(con_metodo) if listo else "…",
+             "Qt, GTK, Electron, Java", "bien" if listo else ""),
+            (_("Ajustadas"), str(n), _("Con copia de Resizer"), "bien" if n else ""),
+            (_("Sin método"), str(sin_metodo) if listo else "…", _("Solo a mano"),
+             "mal" if listo and sin_metodo else ""),
+        ]))
+
+        if ajustadas:
+            grupo = Adw.PreferencesGroup(title=_("Apps ajustadas"), description=_(
+                "Ábrelas para cambiar la escala o quitar el ajuste."))
+            for lanzador in ajustadas:
+                fila = Adw.ActionRow(use_markup=False, title=lanzador.nombre)
+                det = self.detecciones.get(lanzador.id)
+                fila.set_subtitle(nombre_tipo(det) if det else _("detectando…"))
+                fila.add_prefix(icono_de(lanzador))
+                fila.add_suffix(Gtk.Label(label=coma(lanzador.escala_resizer), css_classes=["valor"]))
+                abrir = Gtk.Button(label=_("Abrir ajuste"), valign=Gtk.Align.CENTER)
+                abrir.connect("clicked", self._abrir_ajuste, lanzador.id)
+                fila.add_suffix(abrir)
+                grupo.add(fila)
+            caja.append(grupo)
+
+        grupo = Adw.PreferencesGroup(title=_("¿Falta una app?"))
+        fila = Adw.ActionRow(use_markup=False, title=_("Añadir un lanzador, un programa o una AppImage"))
+        fila.set_subtitle(_("Si no tiene lanzador, Resizer le crea uno en tu menú"))
+        anadir = Gtk.Button(label=_("Añadir…"), valign=Gtk.Align.CENTER,
+                            css_classes=["suggested-action"])
         anadir.connect("clicked", lambda *_: self._elegir_archivo())
-        explicacion = Gtk.Label(
-            label=_("Para un lanzador (.desktop) que no sale en la lista, o para un programa "
-                    "o AppImage sin lanzador: Resizer le creará uno nuevo en tu menú."),
-            wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=50)
-        explicacion.add_css_class("dim-label")
-        caja = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
-                       valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
-        caja.set_margin_top(24)
-        caja.set_margin_bottom(24)
-        caja.set_margin_start(24)
-        caja.set_margin_end(24)
-        for hijo in (icono, titulo, texto, anadir, explicacion):
-            caja.append(hijo)
-        self.detalle.set_child(caja)
+        fila.add_suffix(anadir)
+        grupo.add(fila)
+        caja.append(grupo)
+
+    def _abrir_ajuste(self, _boton, id_app):
+        fila = self.filas.get(id_app)
+        if fila:
+            self.buscador.set_text("")
+            self.lista.select_row(fila)
 
     def _detalle_vacio(self, titulo, texto):
         estado = Adw.StatusPage(title=titulo, description=texto,
@@ -378,6 +583,7 @@ class Ventana(Adw.ApplicationWindow):
         if fila:
             fila.lanzador = lanzador
             fila.actualizar(None)
+            self._reordenar()
         else:
             fila = FilaApp(lanzador)
             self.filas[lanzador.id] = fila
@@ -430,93 +636,130 @@ class Ventana(Adw.ApplicationWindow):
         self.actual = lanzador
         self.propuesta = None
         self.pagina_detalle.set_title(lanzador.nombre)
-        self.boton_inicio.set_sensitive(True)
         det = self.detecciones.get(lanzador.id)
         if det is None:
+            self._poner_etiquetas(_("detectando…"), "…", False)
             self._detalle_vacio(_("Detectando el tipo de app…"),
                                 _("Puede tardar unos segundos en apps grandes."))
             return
-
-        caja = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
-        caja.set_margin_top(24)
-        caja.set_margin_bottom(24)
-        caja.set_margin_start(12)
-        caja.set_margin_end(12)
-
-        # App
-        grupo_app = Adw.PreferencesGroup(title=_("App"))
-        grupo_app.add(self._fila_info(_("Tipo detectado"), nombre_tipo(det), det.motivo))
-        if lanzador.origen == "nuevo":
-            grupo_app.add(self._fila_info(_("Programa"), anfitrion.mostrar(lanzador.ruta),
-                                          _("No tiene lanzador: Resizer creará uno nuevo.")))
-        elif lanzador.origen == "externo":
-            grupo_app.add(self._fila_info(_("Lanzador elegido a mano"),
-                                          anfitrion.mostrar(lanzador.ruta),
-                                          _("No está en las carpetas de lanzadores: la copia "
-                                            "hará que salga en tu menú.")))
-        else:
-            grupo_app.add(self._fila_info(
-                _("Lanzador que manda ahora"),
-                f"{anfitrion.mostrar(lanzador.ruta)}  "
-                f"[{NOMBRE_ORIGEN.get(lanzador.origen, lanzador.origen)}]"))
-        if lanzador.original:
-            grupo_app.add(self._fila_info(
-                _("Tapa al lanzador"),
-                f"{anfitrion.mostrar(lanzador.original.ruta)}  "
-                f"[{NOMBRE_ORIGEN.get(lanzador.original.origen, lanzador.original.origen)}]"))
+        escala_puesta = coma(lanzador.escala_resizer)
         ajuste = escala_actual(lanzador.exec)
-        if lanzador.escala_resizer:
-            texto_ajuste = _("Copia hecha por Resizer, escala {escala}").format(
-                escala=coma(lanzador.escala_resizer))
-        elif ajuste:
-            texto_ajuste = _("{ajuste} (no lo puso Resizer)").format(ajuste=ajuste)
-        else:
-            texto_ajuste = _("Ninguno")
-        grupo_app.add(self._fila_info(_("Ajuste de escala actual"), texto_ajuste))
-        # v0.4: la app arranca sola al iniciar sesión.
+        self._poner_etiquetas(nombre_tipo(det), _("✓ Ajustada") if escala_puesta else _("Sin ajustar"),
+                              bool(escala_puesta))
+        self._poner_barra_estado(anfitrion.mostrar(lanzador.ruta))
+
+        # Inicio automático (v0.4) y arranque propio de Resizer (v0.5), que va aparte:
+        # nunca se trata como de la app.
         entradas = lanzadores_de_inicio()
-        # v0.5: el arranque propio de Resizer va aparte; nunca se trata como de la app.
         self.propio = inicio_propio(entradas, lanzador)
         self.inicios = [e for e in inicio_de(lanzador, entradas) if not es_inicio_propio(e)]
-        if self.propio is not None:
-            grupo_app.add(self._fila_info(
-                _("Arranque con escala de Resizer"),
-                f"{anfitrion.mostrar(self.propio.ruta)}  "
-                f"[{coma(self.propio.escala_resizer or '?')}]"))
-        for entrada in self.inicios:
-            if entrada.escala_resizer:
-                estado = _("con escala {escala} (puesta por Resizer)").format(
-                    escala=coma(entrada.escala_resizer))
-            elif not inicio_activo(entrada):
-                estado = _("desactivado: no se toca")
+
+        caja = self._pagina()
+        origen = NOMBRE_ORIGEN.get(lanzador.origen, lanzador.origen)
+        propio_de = lanzador.original or lanzador   # de dónde viene la app, no la copia
+        caja.append(cabecera_pagina(
+            icono_de(lanzador, 48), lanzador.nombre,
+            f"{nombre_tipo(det)} · {NOMBRE_ORIGEN.get(propio_de.origen, propio_de.origen)}"))
+
+        # Estado, con «Quitar ajuste» al lado: solo en copias hechas por Resizer
+        # (decisión del usuario, 11-12-2026).
+        pantalla = "video-display-symbolic"
+        if escala_puesta:
+            quitar = Gtk.Button(label=_("Quitar ajuste"))
+            quitar.connect("clicked", self._al_quitar)
+            if lanzador.dbus:
+                caja.append(cuadro_estado(
+                    "estado-aviso", "dialog-warning-symbolic",
+                    _("Ajustada a {escala}, pero puede no aplicarse").format(escala=escala_puesta),
+                    _("Esta copia es de una versión anterior de Resizer. Pulsa «Guardar» para "
+                      "rehacerla y que GNOME no se salte la escala."), quitar))
             else:
-                estado = _("sin escala")
-            grupo_app.add(self._fila_info(
-                _("Arranca sola al iniciar sesión"),
-                f"{anfitrion.mostrar(entrada.ruta)}  [{estado}]",
-                _("Al guardar, la escala se pone también aquí, salvo que actives «Abrir al iniciar "
-                  "sesión con esta escala».") if inicio_activo(entrada) else ""))
+                caja.append(cuadro_estado(
+                    "estado-bien", pantalla, _("Ajustada a {escala}").format(escala=escala_puesta),
+                    _("Si ya estaba abierta, ciérrala del todo y vuelve a abrirla."), quitar))
+        elif ajuste:
+            caja.append(cuadro_estado("estado-aviso", pantalla, _("Ajuste hecho fuera de Resizer"), ajuste))
+        elif not det.metodo:
+            caja.append(cuadro_estado(
+                "estado-aviso", "dialog-warning-symbolic", _("Sin método automático"),
+                _("Se abre dentro de una terminal: su tamaño depende de la terminal.")
+                if det.tipo == "terminal" else
+                _("Resizer no reconoce con qué está hecha. Puedes elegir el método a mano y probar.")))
+        else:
+            caja.append(cuadro_estado("", pantalla, _("Sin ajustar"),
+                                      _("Se abre con su tamaño normal.")))
+
+        # Fichas
+        solo_enteras = det.tipo == "java" or (det.tipo == "gtk" and det.version in ("4", "x11"))
+        if not det.metodo:
+            admite = _("Elige uno a mano")
+        elif solo_enteras:
+            admite = _("Solo 1 o 2")
+        elif det.tipo == "gtk":
+            admite = _("Con decimales, solo el texto")
+        else:
+            admite = _("Admite decimales")
+        activos = [e for e in self.inicios if inicio_activo(e)]
+        if self.propio is not None:
+            inicio = (_("Con escala {escala}").format(escala=coma(self.propio.escala_resizer or "?")),
+                      _("Arranque de Resizer"), "bien")
+        elif activos and all(e.escala_resizer for e in activos):
+            inicio = (_("Con escala {escala}").format(escala=coma(activos[0].escala_resizer)),
+                      _("Arranque de la app"), "bien")
+        elif activos:
+            inicio = (_("Sin escala"), _("Arranca sola"), "mal")
+        else:
+            inicio = (_("No arranca sola"), _("Sin arranque automático"), "")
+        if lanzador.origen == "nuevo":
+            copia = (_("Nuevo"), _("Resizer lo creará al guardar"), "")
+        elif escala_puesta:
+            copia = (_("Copia de Resizer"),
+                     _("El original no se toca") if lanzador.original else _("El único de esta app"), "bien")
+        else:
+            copia = (origen.capitalize(), _("Se guardará una copia") if lanzador.origen != "usuario"
+                     else _("Con copia de seguridad al guardar"), "")
+        caja.append(fichas([
+            (_("Tipo detectado"), nombre_tipo(det), det.motivo, ""),
+            (_("Método"), _("Automático") if det.metodo else _("Ninguno"), admite, ""),
+            (_("Lanzador"),) + copia,
+            (_("Inicio de sesión"),) + inicio,
+        ]))
+
+        # Ajuste
+        grupo_ajuste = Adw.PreferencesGroup(title=_("Ajuste"),
+                                            description=_("Elige el tamaño y pulsa «Guardar»."))
         if lanzador.origen == "nuevo":
             nombre = Adw.EntryRow(title=_("Nombre en el menú"))
             nombre.set_text(lanzador.nombre)
             nombre.connect("changed", self._cambiar_nombre)
-            grupo_app.add(nombre)
-        caja.append(grupo_app)
-
-        # Ajuste
-        grupo_ajuste = Adw.PreferencesGroup(title=_("Ajuste"))
-        self.escala = Adw.SpinRow.new_with_range(1.0, 3.0, 0.05)
-        self.escala.set_title(_("Escala"))
-        self.escala.set_digits(2)
+            grupo_ajuste.add(nombre)
         inicial = ESCALA_INICIAL
         if lanzador.escala_resizer:
             try:
                 inicial = float(lanzador.escala_resizer)
             except ValueError:
                 pass
+        elif solo_enteras:
+            inicial = 2.0   # con 1,25 el botón «Guardar» saldría desactivado
+        self.escala = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,
+                                               ESCALA_MINIMA, ESCALA_MAXIMA, PASO_ESCALA)
+        self.escala.set_draw_value(False)
+        self.escala.set_hexpand(True)
+        self.escala.set_size_request(120, -1)
+        self.escala.set_valign(Gtk.Align.CENTER)
+        self.escala.update_property([Gtk.AccessibleProperty.LABEL], [_("Escala")])
+        # La rueda del ratón mueve la página, no la escala.
+        for control in list(self.escala.observe_controllers()):
+            if isinstance(control, Gtk.EventControllerScroll):
+                control.set_propagation_phase(Gtk.PropagationPhase.NONE)
+        self.valor_escala = Gtk.Label(css_classes=["valor"], width_chars=5, xalign=1)
         self.escala.set_value(inicial)
-        self.escala.connect("notify::value", lambda *_: self._recalcular())
-        grupo_ajuste.add(self.escala)
+        self.escala.connect("change-value", self._al_mover_escala)
+        self.escala.connect("value-changed", lambda *_: self._recalcular())
+        fila_escala = Adw.ActionRow(title=_("Escala"), subtitle=_("De 1 a 3"))
+        fila_escala.add_suffix(self.escala)
+        fila_escala.add_suffix(self.valor_escala)
+        grupo_ajuste.add(fila_escala)
 
         automatico = _("Automático ({metodo})").format(metodo=NOMBRE_METODO[det.metodo]) \
             if det.metodo else _("Automático (no disponible)")
@@ -537,31 +780,77 @@ class Ventana(Adw.ApplicationWindow):
         caja.append(grupo_ajuste)
 
         # Resultado
-        self.grupo_resultado = Adw.PreferencesGroup(title=_("Cómo quedaría el lanzador"))
-        caja.append(self.grupo_resultado)
-        self.caja_resultado = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        self.grupo_resultado.add(self.caja_resultado)
+        self.caja_avisos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        caja.append(self.caja_avisos)
+        grupo_resultado = Adw.PreferencesGroup(title=_("Cómo quedaría el lanzador"))
+        self.caja_resultado = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["card"])
+        grupo_resultado.add(self.caja_resultado)
+        caja.append(grupo_resultado)
+        caja.append(self._grupo_detalles(lanzador, det, ajuste))
 
         # Guardar
-        self.boton = Gtk.Button(label=_("Guardar"))
-        self.boton.add_css_class("suggested-action")
-        self.boton.add_css_class("pill")
+        self.boton = Gtk.Button(label=_("Guardar"), halign=Gtk.Align.CENTER,
+                                css_classes=["suggested-action", "pill"])
         self.boton.connect("clicked", self._al_guardar)
-        botones = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
-        botones.append(self.boton)
-        # Solo en copias hechas por Resizer (decisión del usuario, 11-12-2026).
-        if lanzador.origen == "usuario" and lanzador.escala_resizer:
-            quitar = Gtk.Button(label=_("Quitar ajuste"))
-            quitar.add_css_class("destructive-action")
-            quitar.add_css_class("pill")
-            quitar.connect("clicked", self._al_quitar)
-            botones.append(quitar)
-        caja.append(botones)
-
-        clamp = Adw.Clamp(maximum_size=760)
-        clamp.set_child(caja)
-        self.detalle.set_child(clamp)
+        caja.append(self.boton)
         self._recalcular()
+
+    def _grupo_detalles(self, lanzador, det, ajuste):
+        """Archivos que intervienen, en un desplegable (v0.8; antes, el grupo «App»)."""
+        detalles = Adw.ExpanderRow(title=_("Detalles"), subtitle=_("Archivos y motivo de la detección"))
+        detalles.add_row(self._fila_info(_("Tipo detectado"), nombre_tipo(det), det.motivo))
+        if lanzador.origen == "nuevo":
+            detalles.add_row(self._fila_info(_("Programa"), anfitrion.mostrar(lanzador.ruta),
+                                             _("No tiene lanzador: Resizer creará uno nuevo.")))
+        elif lanzador.origen == "externo":
+            detalles.add_row(self._fila_info(_("Lanzador elegido a mano"),
+                                             anfitrion.mostrar(lanzador.ruta),
+                                             _("No está en las carpetas de lanzadores: la copia "
+                                               "hará que salga en tu menú.")))
+        else:
+            detalles.add_row(self._fila_info(
+                _("Lanzador que manda ahora"),
+                f"{anfitrion.mostrar(lanzador.ruta)}  "
+                f"[{NOMBRE_ORIGEN.get(lanzador.origen, lanzador.origen)}]"))
+        if lanzador.original:
+            detalles.add_row(self._fila_info(
+                _("Tapa al lanzador"),
+                f"{anfitrion.mostrar(lanzador.original.ruta)}  "
+                f"[{NOMBRE_ORIGEN.get(lanzador.original.origen, lanzador.original.origen)}]"))
+        if lanzador.escala_resizer:
+            texto_ajuste = _("Copia hecha por Resizer, escala {escala}").format(
+                escala=coma(lanzador.escala_resizer))
+        elif ajuste:
+            texto_ajuste = _("{ajuste} (no lo puso Resizer)").format(ajuste=ajuste)
+        else:
+            texto_ajuste = _("Ninguno")
+        detalles.add_row(self._fila_info(_("Ajuste de escala actual"), texto_ajuste))
+        if self.propio is not None:
+            detalles.add_row(self._fila_info(
+                _("Arranque con escala de Resizer"),
+                f"{anfitrion.mostrar(self.propio.ruta)}  "
+                f"[{coma(self.propio.escala_resizer or '?')}]"))
+        for entrada in self.inicios:
+            if entrada.escala_resizer:
+                estado = _("con escala {escala} (puesta por Resizer)").format(
+                    escala=coma(entrada.escala_resizer))
+            elif not inicio_activo(entrada):
+                estado = _("desactivado: no se toca")
+            else:
+                estado = _("sin escala")
+            detalles.add_row(self._fila_info(
+                _("Arranca sola al iniciar sesión"),
+                f"{anfitrion.mostrar(entrada.ruta)}  [{estado}]",
+                _("Al guardar, la escala se pone también aquí, salvo que actives «Abrir al iniciar "
+                  "sesión con esta escala».") if inicio_activo(entrada) else ""))
+        grupo = Adw.PreferencesGroup()
+        grupo.add(detalles)
+        return grupo
+
+    def _al_mover_escala(self, escala, _tipo, valor):
+        """La barra salta de 0,05 en 0,05."""
+        escala.set_value(round(min(ESCALA_MAXIMA, max(ESCALA_MINIMA, valor)) / PASO_ESCALA) * PASO_ESCALA)
+        return True
 
     @staticmethod
     def _fila_info(titulo, valor, explicacion=""):
@@ -582,6 +871,7 @@ class Ventana(Adw.ApplicationWindow):
         if self.actual is None:
             return
         escala = round(self.escala.get_value(), 2)
+        self.valor_escala.set_label(coma(formato_escala(escala)))
         metodo, det = self._metodo_elegido()
         self.propuesta = generar_copia(self.actual, escala, metodo, det.version)
         p = self.propuesta
@@ -596,73 +886,54 @@ class Ventana(Adw.ApplicationWindow):
             pi for pi in (generar_inicio(e, escala, metodo, det.version) for e in activos)
             if pi.texto]
 
-        hijo = self.caja_resultado.get_first_child()
-        while hijo:
-            siguiente = hijo.get_next_sibling()
-            self.caja_resultado.remove(hijo)
-            hijo = siguiente
-
-        self.caja_resultado.append(self._titulo_pequeno(_("Línea Exec= ahora")))
-        self.caja_resultado.append(etiqueta_codigo(p.exec_antes or _("(vacía)")))
-        self.caja_resultado.append(self._titulo_pequeno(
-            _("Línea Exec= con {escala}").format(escala=coma(formato_escala(escala)))))
-        self.caja_resultado.append(etiqueta_codigo(p.exec_despues or _("(no se aplicaría)")))
-        for aviso in p.avisos:
-            etiqueta = Gtk.Label(label="⚠ " + aviso, xalign=0, wrap=True)
-            etiqueta.add_css_class("warning")
-            self.caja_resultado.append(etiqueta)
-        destino = Gtk.Label(label=_("Se guardaría en: {ruta}").format(ruta=anfitrion.mostrar(p.ruta_destino)),
-                            xalign=0, wrap=True,
-                            selectable=True)
-        destino.add_css_class("dim-label")
-        destino.add_css_class("caption")
-        self.caja_resultado.append(destino)
+        vaciar(self.caja_resultado)
+        vaciar(self.caja_avisos)
+        self._bloque_codigo(_("Línea Exec= ahora"), p.exec_antes or _("(vacía)"))
+        self._bloque_codigo(_("Línea Exec= con {escala}").format(escala=coma(formato_escala(escala))),
+                            p.exec_despues or _("(no se aplicaría)"),
+                            p.ruta_destino if p.texto else "")
         if self.propuesta_propio is not None and self.propuesta_propio.texto:
-            self.caja_resultado.append(self._titulo_pequeno(
+            self._bloque_codigo(
                 _("Arranque de Resizer: línea Exec= con {escala}").format(
-                    escala=coma(formato_escala(escala)))))
-            self.caja_resultado.append(etiqueta_codigo(self.propuesta_propio.exec_despues))
-            otro = Gtk.Label(label=_("Se guardaría en: {ruta}").format(
-                ruta=anfitrion.mostrar(self.propuesta_propio.ruta_destino)),
-                xalign=0, wrap=True, selectable=True)
-            otro.add_css_class("dim-label")
-            otro.add_css_class("caption")
-            self.caja_resultado.append(otro)
-        avisos_inicio = []
+                    escala=coma(formato_escala(escala))),
+                self.propuesta_propio.exec_despues, self.propuesta_propio.ruta_destino)
+        for pi in self.propuestas_inicio:
+            self._bloque_codigo(
+                _("Inicio automático: línea Exec= con {escala}").format(
+                    escala=coma(formato_escala(escala))),
+                pi.exec_despues, pi.ruta_destino)
+
+        avisos = list(p.avisos) if metodo else []   # sin método, ya lo dice el cuadro de estado
         if propio_activo and activos:
-            avisos_inicio.append(_("La app también tiene su propio arranque ({rutas}). Desactívalo en "
-                                   "los ajustes de la app para que no arranque dos veces, una sin "
-                                   "escala.").format(
+            avisos.append(_("La app también tiene su propio arranque ({rutas}). Desactívalo en "
+                            "los ajustes de la app para que no arranque dos veces, una sin "
+                            "escala.").format(
                 rutas=", ".join(anfitrion.mostrar(e.ruta) for e in activos)))
         elif not propio_activo and self.propio is not None:
-            avisos_inicio.append(_("Al guardar, el arranque con escala de Resizer irá a la papelera."))
+            avisos.append(_("Al guardar, el arranque con escala de Resizer irá a la papelera."))
         elif activos:
-            avisos_inicio.append(_("Algunas apps, como pCloud, reescriben su archivo de inicio al "
-                                   "arrancar y quitan la escala. Si te pasa, desactiva su arranque "
-                                   "en los ajustes de la app y activa «Abrir al iniciar sesión con "
-                                   "esta escala»."))
-        for aviso in avisos_inicio:
-            etiqueta = Gtk.Label(label="⚠ " + aviso, xalign=0, wrap=True)
-            etiqueta.add_css_class("warning")
-            self.caja_resultado.append(etiqueta)
-        for pi in self.propuestas_inicio:
-            self.caja_resultado.append(self._titulo_pequeno(
-                _("Inicio automático: línea Exec= con {escala}").format(
-                    escala=coma(formato_escala(escala)))))
-            self.caja_resultado.append(etiqueta_codigo(pi.exec_despues))
-            otro = Gtk.Label(label=_("Se guardaría en: {ruta}").format(
-                ruta=anfitrion.mostrar(pi.ruta_destino)), xalign=0, wrap=True, selectable=True)
-            otro.add_css_class("dim-label")
-            otro.add_css_class("caption")
-            self.caja_resultado.append(otro)
-
+            avisos.append(_("Algunas apps, como pCloud, reescriben su archivo de inicio al "
+                            "arrancar y quitan la escala. Si te pasa, desactiva su arranque "
+                            "en los ajustes de la app y activa «Abrir al iniciar sesión con "
+                            "esta escala»."))
+        for aviso in avisos:
+            self.caja_avisos.append(Gtk.Label(label=aviso, xalign=0, wrap=True, css_classes=["aviso"]))
+        self.caja_avisos.set_visible(bool(avisos))
         self.boton.set_sensitive(bool(p.texto))
 
-    @staticmethod
-    def _titulo_pequeno(texto):
-        etiqueta = Gtk.Label(label=texto, xalign=0)
-        etiqueta.add_css_class("heading")
-        return etiqueta
+    def _bloque_codigo(self, titulo, linea, destino=""):
+        """Una línea Exec= con su título y, si se va a guardar, dónde."""
+        if self.caja_resultado.get_first_child() is not None:
+            self.caja_resultado.append(Gtk.Separator())
+        caja = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["codigo"])
+        caja.append(Gtk.Label(label=titulo, xalign=0, wrap=True, css_classes=["dim-label", "caption"]))
+        caja.append(etiqueta_codigo(linea))
+        if destino:
+            etiqueta = Gtk.Label(label=_("Se guardaría en: {ruta}").format(ruta=anfitrion.mostrar(destino)),
+                                 xalign=0, wrap=True, selectable=True, css_classes=["dim-label", "caption"])
+            etiqueta.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            caja.append(etiqueta)
+        self.caja_resultado.append(caja)
 
     # ------------------------------------------------------------------
     # Guardar
@@ -850,6 +1121,7 @@ class Ventana(Adw.ApplicationWindow):
             return
         fila.lanzador = nuevo
         fila.actualizar(self.detecciones.get(id_app))
+        self._reordenar()
         self._mostrar(nuevo)
 
     def _toast(self, texto):
@@ -863,6 +1135,19 @@ class Resizer(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        # v0.8: siempre oscura, con el estilo de AE-5 Control (decisión del usuario).
+        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        hojas = ["estilo.css"]
+        if (Adw.get_major_version(), Adw.get_minor_version()) >= (1, 6):
+            hojas.append("estilo-variables.css")
+        for hoja in hojas:
+            estilo = Gtk.CssProvider()
+            estilo.load_from_path(os.path.join(AQUI, hoja))
+            Gtk.StyleContext.add_provider_for_display(
+                Gdk.Display.get_default(), estilo, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        acerca = Gio.SimpleAction.new("acerca", None)
+        acerca.connect("activate", self._acerca)
+        self.add_action(acerca)
         if anfitrion.EN_FLATPAK:
             # Iconos de las apps del PC, que el sandbox no ve por sí solo (v0.2).
             tema = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
@@ -874,6 +1159,17 @@ class Resizer(Adw.Application):
                             "/var/lib/snapd/desktop/icons"):
                 if os.path.isdir(carpeta):
                     tema.add_search_path(carpeta)
+
+    def _acerca(self, *_a):
+        Adw.AboutDialog(
+            application_name="Resizer", application_icon="io.github.lordgault.Resizer",
+            version=VERSION, developer_name="Patrick",
+            comments=_("Agranda las apps una a una, desde su lanzador.\nEl código, las traducciones, "
+                       "el icono y la documentación los ha escrito Claude, una IA de Anthropic, "
+                       "siguiendo las indicaciones de Patrick."),
+            license_type=Gtk.License.GPL_3_0, website="https://github.com/lordgault/Resizer",
+            issue_url="https://github.com/lordgault/Resizer/issues",
+        ).present(self.props.active_window)
 
     def do_activate(self):
         ventana = self.props.active_window or Ventana(self)
