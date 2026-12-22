@@ -37,6 +37,42 @@ CONOCIDAS = (
         "prueba": "PC de Patrick, Ubuntu + GNOME (Wayland), 17-12-2026: GDK_SCALE solo "
                   "funciona con GDK_BACKEND=x11 (registro, entradas 76-78)",
     },
+    {
+        "nombre": "aMule",
+        "ids": ("org.amule.amule",),
+        "programas": ("amule.appimage",),
+        "tipo": "gtk",
+        "version": "3",
+        "prueba": "PC de Patrick, Ubuntu + GNOME (Wayland), 22-12-2026: crece con "
+                  "GDK_DPI_SCALE=1.5 (registro, entrada 96)",
+    },
+    {
+        "nombre": "IBus",
+        "ids": ("org.freedesktop.ibus.setup",),
+        "programas": ("ibus-setup",),
+        "tipo": "gtk",
+        "version": "3",
+        "prueba": "PC de Patrick, Ubuntu + GNOME (Wayland), 22-12-2026: crece con "
+                  "GDK_DPI_SCALE=1.5 (registro, entrada 96)",
+    },
+    {
+        "nombre": "im-config",
+        "ids": ("im-config",),
+        "programas": ("im-config",),
+        "tipo": "gtk",
+        "version": "3",
+        "prueba": "PC de Patrick, Ubuntu + GNOME (Wayland), 22-12-2026: crece con "
+                  "GDK_DPI_SCALE=1.5 (registro, entrada 96)",
+    },
+    {
+        "nombre": "NVIDIA X Server Settings",
+        "ids": ("nvidia-settings",),
+        "programas": ("nvidia-settings",),
+        "tipo": "gtk",
+        "version": "3",
+        "prueba": "PC de Patrick, Ubuntu + GNOME (Wayland), 22-12-2026: crece con "
+                  "GDK_DPI_SCALE=1.5 (registro, entrada 96)",
+    },
 )
 
 
