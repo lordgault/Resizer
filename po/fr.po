@@ -405,7 +405,7 @@ msgstr "✓ Ajustées : {n}"
 
 #: resizer.py:468
 msgid "Tus apps ajustadas y lo que Resizer ha encontrado en el equipo."
-msgstr "Tes apps ajustées et ce que Resizer a trouvé sur l’ordinateur."
+msgstr "Vos apps ajustées et ce que Resizer a trouvé sur l’ordinateur."
 
 #: resizer.py:470
 msgid "Volver a buscar"
@@ -417,7 +417,7 @@ msgstr "Relire les lanceurs de l’ordinateur"
 
 #: resizer.py:474
 msgid "Todavía no has ajustado ninguna app"
-msgstr "Tu n’as encore ajusté aucune app"
+msgstr "Vous n’avez encore ajusté aucune app"
 
 #: resizer.py:476
 msgid "1 app con la escala cambiada"
@@ -430,7 +430,7 @@ msgstr "{n} apps avec l’échelle modifiée"
 
 #: resizer.py:480
 msgid "Elige una app en la lista para cambiar su tamaño."
-msgstr "Choisis une app dans la liste pour changer sa taille."
+msgstr "Choisissez une app dans la liste pour changer sa taille."
 
 #: resizer.py:486
 msgid "Apps encontradas"
@@ -466,7 +466,7 @@ msgstr "Apps ajustées"
 
 #: resizer.py:495
 msgid "Ábrelas para cambiar la escala o quitar el ajuste."
-msgstr "Ouvre-les pour changer l’échelle ou retirer le réglage."
+msgstr "Ouvrez-les pour changer l’échelle ou retirer le réglage."
 
 #: resizer.py:503
 msgid "Abrir ajuste"
@@ -482,7 +482,7 @@ msgstr "Ajouter un lanceur, un programme ou une AppImage"
 
 #: resizer.py:511
 msgid "Si no tiene lanzador, Resizer le crea uno en tu menú"
-msgstr "S’il n’a pas de lanceur, Resizer en crée un dans ton menu"
+msgstr "S’il n’a pas de lanceur, Resizer en crée un dans votre menu"
 
 #: resizer.py:512 resizer.py:279
 msgid "Añadir…"
@@ -528,7 +528,7 @@ msgstr "Ajustée à {escala}, mais l’échelle peut ne pas s’appliquer"
 
 #: resizer.py:674
 msgid "Esta copia es de una versión anterior de Resizer. Pulsa «Guardar» para rehacerla y que GNOME no se salte la escala."
-msgstr "Cette copie vient d’une version antérieure de Resizer. Appuie sur « Enregistrer » pour la refaire, afin que GNOME n’ignore pas l’échelle."
+msgstr "Cette copie vient d’une version antérieure de Resizer. Appuyez sur « Enregistrer » pour la refaire, afin que GNOME n’ignore pas l’échelle."
 
 #: resizer.py:678
 #, python-brace-format
@@ -537,7 +537,7 @@ msgstr "Ajustée à {escala}"
 
 #: resizer.py:679
 msgid "Si ya estaba abierta, ciérrala del todo y vuelve a abrirla."
-msgstr "Si elle était déjà ouverte, ferme-la complètement et rouvre-la."
+msgstr "Si elle était déjà ouverte, fermez-la complètement et rouvrez-la."
 
 #: resizer.py:681
 msgid "Ajuste hecho fuera de Resizer"
@@ -549,7 +549,7 @@ msgstr "Pas de méthode automatique"
 
 #: resizer.py:687
 msgid "Resizer no reconoce con qué está hecha. Puedes elegir el método a mano y probar."
-msgstr "Resizer ne reconnaît pas avec quoi elle est faite. Tu peux choisir la méthode à la main et essayer."
+msgstr "Resizer ne reconnaît pas avec quoi elle est faite. Vous pouvez choisir la méthode à la main et essayer."
 
 #: resizer.py:690
 msgid "Se abre con su tamaño normal."
@@ -557,7 +557,7 @@ msgstr "Elle s’ouvre à sa taille normale."
 
 #: resizer.py:695
 msgid "Elige uno a mano"
-msgstr "Choisis-en une à la main"
+msgstr "Choisissez-en une à la main"
 
 #: resizer.py:697
 msgid "Solo 1 o 2"
@@ -646,7 +646,7 @@ msgstr "Réglage"
 
 #: resizer.py:730
 msgid "Elige el tamaño y pulsa «Guardar»."
-msgstr "Choisis la taille et appuie sur « Enregistrer »."
+msgstr "Choisissez la taille et appuyez sur « Enregistrer »."
 
 #: resizer.py:732
 msgid "Nombre en el menú"
