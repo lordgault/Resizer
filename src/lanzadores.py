@@ -279,6 +279,10 @@ def ejecutable_de(exec_linea):
 # Generar la nueva línea Exec
 # ---------------------------------------------------------------------------
 
+# Permisos de Flatpak para el modo X11 (v0.8). El orden importa: --nosocket=fallback-x11
+# quita también x11, y --socket=x11 lo vuelve a poner.
+PERMISO_X11 = ("--nosocket=fallback-x11", "--socket=x11")
+
 PATRONES_ESCALA = (
     re.compile(r"^(QT_SCALE_FACTOR|GDK_SCALE|GDK_DPI_SCALE)="),
     re.compile(r"^--env=(QT_SCALE_FACTOR|GDK_SCALE|GDK_DPI_SCALE)="),
@@ -295,10 +299,10 @@ def quitar_escala(exec_linea):
     con_x11 = con_escala and any(t[0] == "--env=GDK_BACKEND=x11,wayland" for t in trozos)
     for texto, inicio, fin in reversed(trozos):
         # v0.6: GDK_BACKEND=x11 solo se quita si va junto a una escala (lo pone Resizer).
-        # v0.8: ahora es GDK_BACKEND=x11,wayland, con --socket=x11 en las apps Flatpak.
+        # v0.8: ahora es GDK_BACKEND=x11,wayland, con PERMISO_X11 en las apps Flatpak.
         if any(p.match(texto) for p in PATRONES_ESCALA) \
                 or (con_escala and re.match(r"^(--env=)?GDK_BACKEND=x11(,wayland)?$", texto)) \
-                or (con_x11 and texto == "--socket=x11"):
+                or (con_x11 and texto in PERMISO_X11):
             exec_linea = exec_linea[:inicio] + exec_linea[fin:]
     exec_linea = re.sub(r" {2,}", " ", exec_linea).strip()
     # Un 'env' que se ha quedado sin variables sobra.
@@ -353,16 +357,17 @@ def anadir_modo_x11(exec_linea):
     """Abre la app GTK en modo X11, el único en el que GTK lee GDK_SCALE (v0.8).
 
     Si no hay X11, «x11,wayland» deja que se abra en Wayland, sin la escala.
-    En Flatpak hace falta además el permiso para usar X11: muchas apps solo lo
-    piden cuando no hay Wayland (fallback-x11).
+    En Flatpak hace falta además el permiso para usar X11. Muchas apps solo lo
+    piden cuando no hay Wayland (fallback-x11), y eso manda sobre --socket=x11:
+    hay que quitarlo antes (probado con Extension Manager en el PC del usuario).
     """
     if "GDK_BACKEND=" in exec_linea:
         return exec_linea
     exec_linea = anadir_variable(exec_linea, "GDK_BACKEND", "x11,wayland")
     trozos = trozos_exec(exec_linea)
     flatpak = es_flatpak_run(trozos)
-    if flatpak and not any(t[0] == "--socket=x11" for t in trozos):
-        exec_linea = _insertar(exec_linea, trozos[flatpak[1]][1], "--socket=x11")
+    if flatpak:
+        exec_linea = _insertar(exec_linea, trozos[flatpak[1]][1], " ".join(PERMISO_X11))
     return exec_linea
 
 
