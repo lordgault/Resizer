@@ -64,6 +64,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.8" date="2026-12-22">
+      <description>
+        <p>New window with a dark style, adjusted apps listed first, and a scale slider. Scale 2 now works for GTK apps on Wayland, which are opened in X11 mode, including Flatpak apps. Launchers with DBusActivatable no longer skip the scale. The Flatpak and the AppImage share one backup folder. aMule, IBus, im-config and NVIDIA X Server Settings are now recognised.</p>
+      </description>
+    </release>
     <release version="0.6" date="2026-12-17">
       <description>
         <p>Recognises more apps: those started by a launcher script (LibreOffice, Mozilla browsers, Remmina), Qt apps that ship their own qml folder, and Java apps, which get a new whole-number scale method. A built-in list of known apps covers cases that cannot be detected, such as pCloud and Proton VPN (scaled in X11 mode).</p>
