@@ -186,6 +186,53 @@ def fichas(datos):
     return flujo
 
 
+def fila_desplegable(**propiedades):
+    """Adw.ComboRow que enseña enteros los textos largos (v0.9, de AE-5 Control).
+
+    libadwaita los corta a unos 20 caracteres («Automático (no dispo…»), y para
+    evitarlo hay que darle las etiquetas del valor elegido y de la lista.
+    """
+    fila = Adw.ComboRow(**propiedades)
+
+    def crear_valor(_fabrica, elemento):
+        elemento.set_child(Gtk.Label(xalign=1, ellipsize=Pango.EllipsizeMode.END, max_width_chars=40))
+
+    def poner_valor(_fabrica, elemento):
+        elemento.get_child().set_label(elemento.get_item().get_string())
+
+    def crear_opcion(_fabrica, elemento):
+        caja = Gtk.Box(spacing=6)
+        caja.append(Gtk.Label(xalign=0, hexpand=True))
+        caja.append(Gtk.Image(icon_name="object-select-symbolic"))
+        elemento.set_child(caja)
+
+    def marcar(elemento):
+        # Opacidad y no «visible», para que el ancho no cambie al elegir.
+        elemento.get_child().get_last_child().set_opacity(
+            1 if elemento.get_position() == fila.get_selected() else 0)
+
+    conexiones = {}
+
+    def poner_opcion(_fabrica, elemento):
+        elemento.get_child().get_first_child().set_label(elemento.get_item().get_string())
+        marcar(elemento)
+        conexiones[elemento] = fila.connect("notify::selected", lambda *_a: marcar(elemento))
+
+    def soltar_opcion(_fabrica, elemento):
+        fila.disconnect(conexiones.pop(elemento))
+
+    valor = Gtk.SignalListItemFactory()
+    valor.connect("setup", crear_valor)
+    valor.connect("bind", poner_valor)
+    lista = Gtk.SignalListItemFactory()
+    lista.connect("setup", crear_opcion)
+    lista.connect("bind", poner_opcion)
+    lista.connect("unbind", soltar_opcion)
+    fila.set_factory(valor)
+    fila.set_list_factory(lista)
+    return fila
+
+
 def cabecera_pagina(imagen, titulo, subtitulo):
     caja = Gtk.Box(spacing=14)
     imagen.set_valign(Gtk.Align.CENTER)
@@ -810,7 +857,7 @@ class Ventana(Adw.ApplicationWindow):
             if det.metodo else _("Automático (no disponible)")
         opciones = Gtk.StringList.new([automatico] + [
             _("A mano: {metodo}").format(metodo=NOMBRE_METODO[m]) for m in METODOS_MANUALES])
-        self.metodo = Adw.ComboRow(title=_("Método"), model=opciones)
+        self.metodo = fila_desplegable(title=_("Método"), model=opciones)
         self.metodo.set_subtitle(_("El automático sale del tipo detectado"))
         self.metodo.connect("notify::selected", lambda *_: self._recalcular())
         # v0.5: arranque propio de Resizer.
