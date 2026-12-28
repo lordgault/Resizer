@@ -83,8 +83,8 @@ CONOCIDAS = (
         "programas": ("xterm", "uxterm"),
         "tipo": "xterm",
         "version": "",
-        "prueba": "contenedor de Claude, 28-12-2026: la ventana crece con -fa Monospace -fs "
-                  "(registro, entrada 106)",
+        "prueba": "PC de Patrick, 28-12-2026: a escala 2 se ve el doble de grande con "
+                  "-fa Monospace -fs 14 (registro, entradas 106 y 108)",
     },
     {
         "nombre": "Steam",
