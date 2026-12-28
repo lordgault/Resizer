@@ -20,6 +20,9 @@ v0.6 (17-12-2026): método para Java (escala entera); marcas en la carpeta del
   lista propia de apps conocidas (conocidas.py). Probado a mano en el PC del
   usuario con LibreOffice, Autofirma, Proton Mail Bridge, Mullvad Browser,
   Remmina y Proton VPN (registro, entradas 76-78).
+v0.9 (28-12-2026): scripts de Python que cargan el programa de otra carpeta (AE-5
+  Control), versión de GTK en los scripts de Python, XTerm, y apps con su propio
+  ajuste de tamaño (Steam).
 
 Función que usará la ventana:
   - detectar(lanzador) -> Deteccion(tipo, metodo, motivo)
@@ -30,6 +33,7 @@ import glob
 import os
 import re
 import struct
+import sys
 from dataclasses import dataclass
 
 import anfitrion
@@ -40,15 +44,17 @@ from lanzadores import destinos_de_script, ejecutable_de, es_flatpak_run, trozos
 # Tipo detectado -> método de escala que usa Resizer.
 # Chromium y CEF aceptan la misma opción que Electron (--force-device-scale-factor).
 METODO_POR_TIPO = {"qt": "qt", "electron": "electron", "chromium": "electron", "gtk": "gtk",
-                   "java": "java"}  # v0.6: java con JAVA_TOOL_OPTIONS (solo escala entera)
+                   "java": "java",  # v0.6: java con JAVA_TOOL_OPTIONS (solo escala entera)
+                   "xterm": "xterm"}  # v0.9: letra más grande
 
 
 @dataclass
 class Deteccion:
-    tipo: str      # qt, electron, chromium, gtk, java, terminal o desconocido
+    tipo: str      # qt, electron, chromium, gtk, java, xterm, terminal, propio o desconocido
     metodo: str    # qt, electron, gtk, java o '' si no hay método automático
     motivo: str    # explicación corta de por qué
     version: str = ""  # versión de GTK ("2", "3", "4", "x11") o '' si no se sabe
+    consejo: str = ""  # v0.9: tipo «propio»: dónde se cambia el tamaño dentro de la app
 
 
 def _resultado(tipo, motivo, version=""):
@@ -212,6 +218,57 @@ RE_PY_GTK = re.compile(r"(gi\.repository|require_version\(\s*['\"]Gtk|^\s*(from|
 RE_JAVA = re.compile(r"(^|[\s/\"'])java\s+(-\S+\s+)*-jar\b|^\s*exec\s+\S*java\b", re.MULTILINE)
 
 
+RE_PY_VERSION = re.compile(r"require_version\(\s*['\"]Gtk['\"]\s*,\s*['\"]([234])\.0['\"]")
+RE_PY_IMPORT = re.compile(r"^\s*(?:from|import)\s+([A-Za-z_]\w*)", re.MULTILINE)
+# os.path.join(algo, "..", "share", "programa"): carpetas que el script añade a sys.path.
+RE_PY_CARPETA = re.compile(r"os\.path\.join\(\s*\w+\s*((?:,\s*['\"][^'\"]+['\"]\s*)+)\)")
+
+
+def tipo_de_python(texto):
+    """Qt o GTK por lo que importa un archivo de Python, o None."""
+    if "PyQt" in texto or "PySide" in texto:
+        return _resultado("qt", _("script de Python con PyQt/PySide"))
+    if RE_PY_GTK.search(texto):
+        version = RE_PY_VERSION.search(texto)
+        return _resultado("gtk", _("script de Python con GTK"), version.group(1) if version else "")
+    return None
+
+
+def tipo_de_paquete_python(texto, carpeta):
+    """Script corto que carga el programa de una carpeta suya (v0.9, por AE-5 Control).
+
+    Solo se mira junto al script y en las carpetas que él mismo nombra, no en las
+    bibliotecas del sistema: que una app importe una con GTK no dice nada seguro.
+    """
+    bases = [carpeta]
+    for partes in RE_PY_CARPETA.findall(texto):
+        bases.append(os.path.normpath(os.path.join(carpeta, *re.findall(r"['\"]([^'\"]+)['\"]", partes))))
+    encontrado = None
+    for modulo in RE_PY_IMPORT.findall(texto):
+        if modulo in sys.stdlib_module_names or modulo == "gi":
+            continue
+        for base in bases:
+            paquete = anfitrion.local(os.path.join(base, modulo))
+            if os.path.isdir(paquete):
+                archivos = sorted(glob.glob(os.path.join(glob.escape(paquete), "**", "*.py"),
+                                            recursive=True))[:200]
+            elif os.path.isfile(paquete + ".py"):
+                archivos = [paquete + ".py"]
+            else:
+                continue
+            for archivo in archivos:
+                try:
+                    with open(archivo, "rb") as f:
+                        d = tipo_de_python(f.read(65536).decode("utf-8", "replace"))
+                except OSError:
+                    continue
+                if d and (d.version or d.tipo == "qt"):
+                    return d
+                encontrado = encontrado or d   # GTK sin versión: puede decirla otro archivo
+            break
+    return encontrado
+
+
 def tipo_de_script(ruta, profundidad):
     """Scripts: pistas en el texto, o el programa al que llaman con 'exec'."""
     try:
@@ -226,10 +283,9 @@ def tipo_de_script(ruta, profundidad):
     if "gjs" in primera:
         return _resultado("gtk", _("script de gjs (GNOME/GTK)"))  # versión: no se sabe
     if "python" in primera:
-        if "PyQt" in texto or "PySide" in texto:
-            return _resultado("qt", _("script de Python con PyQt/PySide"))
-        if RE_PY_GTK.search(texto):
-            return _resultado("gtk", _("script de Python con GTK"))
+        d = tipo_de_python(texto) or tipo_de_paquete_python(texto, os.path.dirname(ruta))
+        if d:
+            return d
     if RE_JAVA.search(texto):
         return _resultado("java", _("script que lanza java"))
     if profundidad < 2:
@@ -399,8 +455,10 @@ def detectar(lanzador):
     # v0.6: primero, la lista propia de apps conocidas (ajustes probados).
     conocida = conocidas.buscar(base.id, ejecutable_de(linea)[0])
     if conocida:
-        return _resultado(conocida["tipo"], _("app conocida: {nombre}").format(nombre=conocida["nombre"]),
-                          conocida["version"])
+        d = _resultado(conocida["tipo"], _("app conocida: {nombre}").format(nombre=conocida["nombre"]),
+                       conocida["version"])
+        d.consejo = conocida.get("consejo", "")
+        return d
     flatpak = es_flatpak_run(trozos)
     if flatpak:
         orden = next((t[0].split("=", 1)[1] for t in trozos if t[0].startswith("--command=")), "")

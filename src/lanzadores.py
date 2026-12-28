@@ -24,6 +24,8 @@ Funciones que usará la ventana:
   - reunir_respaldos(): copia a la carpeta común las copias de seguridad que el Flatpak
     guardaba entre sus datos hasta la v0.6 (v0.8)
   - buscar_respaldo(ruta): dónde está ahora una copia de seguridad (v0.8)
+  - generar_servicio(...), servicio_propio(lanzador), preparar_quitar_servicio(ruta, ...):
+    la escala también en el servicio D-Bus de la app (v0.9)
 """
 
 import locale
@@ -57,6 +59,14 @@ CARPETA_INICIO = os.path.join(
     (None if anfitrion.EN_FLATPAK else os.environ.get("XDG_CONFIG_HOME"))
     or os.path.expanduser("~/.config"),
     "autostart",
+)
+
+# v0.9: servicios D-Bus del usuario, por los que el escritorio puede abrir una app
+# sin pasar por su lanzador. Fuera de los datos del Flatpak, como las de arriba.
+CARPETA_SERVICIOS = os.path.join(
+    (None if anfitrion.EN_FLATPAK else os.environ.get("XDG_DATA_HOME"))
+    or os.path.expanduser("~/.local/share"),
+    "dbus-1", "services",
 )
 
 # Marca que Resizer añade a sus copias, para reconocerlas después.
@@ -291,9 +301,16 @@ PATRONES_ESCALA = (
     re.compile(r"^(--env=)?JAVA_TOOL_OPTIONS=-Dsun\.java2d\.uiScale="),
 )
 
+# v0.9: XTerm no lee ninguna variable de escala; se le da la letra más grande. Con
+# tamaño 7 la ventana mide lo mismo que sin opciones (484×316 puntos, probado con
+# XTerm en el contenedor de Claude, 28-12-2026).
+LETRA_XTERM = 7
+RE_XTERM = re.compile(r"(?<= )-fa Monospace -fs [0-9.]+(?= |$)")
+
 
 def quitar_escala(exec_linea):
     """Quita ajustes de escala anteriores (de Resizer o hechos a mano)."""
+    exec_linea = RE_XTERM.sub("", exec_linea).strip()
     trozos = trozos_exec(exec_linea)
     con_escala = any(any(p.match(t[0]) for p in PATRONES_ESCALA) for t in trozos)
     con_x11 = con_escala and any(t[0] == "--env=GDK_BACKEND=x11,wayland" for t in trozos)
@@ -318,7 +335,8 @@ def escala_actual(exec_linea):
     for texto, _i, _f in trozos_exec(exec_linea):
         if any(p.match(texto) for p in PATRONES_ESCALA):
             return texto
-    return ""
+    letra = RE_XTERM.search(exec_linea)
+    return letra.group(0) if letra else ""
 
 
 def _insertar(exec_linea, posicion, texto):
@@ -387,13 +405,36 @@ def formato_escala(escala):
 @dataclass
 class Propuesta:
     lanzador: Lanzador
-    metodo: str            # qt, electron, gtk o java (v0.6)
+    metodo: str            # qt, electron, gtk, java (v0.6) o xterm (v0.9)
     escala: float
     exec_antes: str
     exec_despues: str      # '' si no se puede aplicar
     texto: str             # contenido completo de la copia ('' si no se puede)
     ruta_destino: str
     avisos: list
+
+
+def poner_escala(exec_linea, escala, metodo):
+    """La línea Exec con la escala, sin acumular ajustes anteriores. '' si no hay método."""
+    limpia = quitar_escala(exec_linea)
+    valor = formato_escala(escala)
+    if metodo == "qt":
+        return anadir_variable(limpia, "QT_SCALE_FACTOR", valor)
+    if metodo == "electron":
+        return anadir_opcion(limpia, f"--force-device-scale-factor={valor}")
+    if metodo == "gtk":
+        if escala == int(escala):
+            nueva = anadir_variable(limpia, "GDK_SCALE", valor)
+            # GTK no hace caso a GDK_SCALE en Wayland, solo en X11 (probado en el PC
+            # del usuario: Proton VPN en la v0.6; Relojes, GTK 4, y Brasero, GTK 3,
+            # en la v0.8). A escala 1 no hace falta cambiar de modo.
+            return anadir_modo_x11(nueva) if escala > 1 else nueva
+        return anadir_variable(limpia, "GDK_DPI_SCALE", valor)
+    if metodo == "java":
+        return anadir_variable(limpia, "JAVA_TOOL_OPTIONS", f"-Dsun.java2d.uiScale={valor}")
+    if metodo == "xterm":
+        return anadir_opcion(limpia, f"-fa Monospace -fs {formato_escala(LETRA_XTERM * escala)}")
+    return ""
 
 
 def generar_copia(lanzador, escala, metodo, version_gtk=""):
@@ -409,22 +450,7 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
     valor = formato_escala(escala)
 
     def nueva_exec(linea):
-        limpia = quitar_escala(linea)
-        if metodo == "qt":
-            return anadir_variable(limpia, "QT_SCALE_FACTOR", valor)
-        if metodo == "electron":
-            return anadir_opcion(limpia, f"--force-device-scale-factor={valor}")
-        if metodo == "gtk":
-            if escala == int(escala):
-                nueva = anadir_variable(limpia, "GDK_SCALE", valor)
-                # GTK no hace caso a GDK_SCALE en Wayland, solo en X11 (probado en el PC
-                # del usuario: Proton VPN en la v0.6; Relojes, GTK 4, y Brasero, GTK 3,
-                # en la v0.8). A escala 1 no hace falta cambiar de modo.
-                return anadir_modo_x11(nueva) if escala > 1 else nueva
-            return anadir_variable(limpia, "GDK_DPI_SCALE", valor)
-        if metodo == "java":
-            return anadir_variable(limpia, "JAVA_TOOL_OPTIONS", f"-Dsun.java2d.uiScale={valor}")
-        return ""
+        return poner_escala(linea, escala, metodo)
 
     if metodo == "gtk" and escala != int(escala) and version_gtk == "4":
         avisos.append(_("GTK 4 no admite escalas con decimales por app: solo 1 o 2 (GDK_SCALE). "
@@ -446,7 +472,7 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
         avisos.append(_("Versión de GTK desconocida. Se usaría GDK_DPI_SCALE, que solo agranda el "
                         "texto y no funciona en GTK 4."))
         exec_despues = nueva_exec(base.exec)
-    elif metodo not in ("qt", "electron", "gtk", "java"):
+    elif metodo not in ("qt", "electron", "gtk", "java", "xterm"):
         if base.terminal:
             avisos.append(_("Se abre dentro de una terminal: su tamaño depende de la terminal."))
         else:
@@ -458,6 +484,8 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
     if metodo == "gtk" and escala != int(escala) and version_gtk == "3":
         avisos.append(_("GTK 3 con decimales: GDK_DPI_SCALE solo agranda el texto, no los iconos "
                         "ni los márgenes."))
+    if metodo == "xterm":
+        avisos.append(_("En XTerm crecen la letra y la ventana, no los menús."))
     if metodo == "gtk" and escala > 1 and escala == int(escala) and exec_despues:
         avisos.append(_("La app se abrirá en modo X11 (GDK_BACKEND=x11), porque en Wayland no "
                         "hace caso a la escala."))
@@ -1141,4 +1169,91 @@ def preparar_quitar_propio(entrada):
         explicacion=_("El arranque con escala que creó Resizer ({ruta}) irá a la papelera: "
                       "la app ya no se abrirá sola al iniciar sesión desde Resizer.").format(
             ruta=anfitrion.mostrar(entrada.ruta)),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Servicio D-Bus de la app (v0.9, 28-12-2026)
+# ---------------------------------------------------------------------------
+# Muchas apps de GNOME tienen un servicio D-Bus con su mismo nombre. Si algo la
+# arranca por ahí (el buscador, un aviso), no se usa el lanzador y la app sale sin
+# la escala. D-Bus mira antes ~/.local/share/dbus-1/services que las carpetas del
+# sistema y gana la primera (manual de dbus-daemon 1.14.10, «standard_session_
+# servicedirs»): basta con dejar ahí una copia con la escala. El original no se toca.
+
+def _carpetas_de_servicios():
+    """Carpetas de servicios del sistema, Flatpak y snap, sin la del usuario."""
+    carpetas = []
+    for carpeta in carpetas_de_lanzadores():
+        servicios = os.path.join(os.path.dirname(carpeta), "dbus-1", "services")
+        if servicios not in carpetas and os.path.realpath(servicios) != os.path.realpath(CARPETA_SERVICIOS):
+            carpetas.append(servicios)
+    return carpetas
+
+
+def _leer_servicio(ruta):
+    try:
+        with open(ruta, encoding="utf-8", errors="replace") as f:
+            return f.read().splitlines()
+    except OSError:
+        return None
+
+
+def _nombre_servicio(lanzador):
+    return lanzador.id[:-len(".desktop")] if lanzador.id.endswith(".desktop") else lanzador.id
+
+
+def servicio_propio(lanzador):
+    """Ruta de la copia del servicio que hizo Resizer para esta app, o ''."""
+    ruta = os.path.join(CARPETA_SERVICIOS, _nombre_servicio(lanzador) + ".service")
+    lineas = _leer_servicio(ruta)
+    return ruta if lineas and _valor_clave(lineas, CLAVE_RESIZER) else ""
+
+
+def generar_servicio(lanzador, escala, metodo):
+    """Propuesta con la copia del servicio D-Bus de la app, o None. No escribe nada.
+
+    None si la app no tiene servicio con su nombre, si el usuario ya tiene uno que no
+    hizo Resizer (no se toca) o si lo arranca systemd (SystemdService: no se usaría
+    la línea Exec).
+    """
+    nombre = _nombre_servicio(lanzador)
+    destino = os.path.join(CARPETA_SERVICIOS, nombre + ".service")
+    if os.path.lexists(destino) and not servicio_propio(lanzador):
+        return None
+    for carpeta in _carpetas_de_servicios():
+        lineas = _leer_servicio(os.path.join(carpeta, nombre + ".service"))
+        if lineas is None:
+            continue
+        orden = _valor_clave(lineas, "Exec")
+        if _valor_clave(lineas, "Name") != nombre or not orden or _valor_clave(lineas, "SystemdService"):
+            return None
+        nueva = poner_escala(orden, escala, metodo)
+        if not nueva:
+            return None
+        # D-Bus no busca el programa en el PATH: hace falta la ruta completa.
+        nueva = re.sub(r"^env ", "/usr/bin/env ", nueva)
+        texto = []
+        for linea in lineas:
+            if linea.strip().startswith(CLAVE_RESIZER + "="):
+                continue
+            if linea.strip().startswith("Exec="):
+                texto += ["Exec=" + nueva, f"{CLAVE_RESIZER}={formato_escala(escala)}"]
+                continue
+            texto.append(linea)
+        return Propuesta(
+            lanzador=lanzador, metodo=metodo, escala=escala, exec_antes=orden, exec_despues=nueva,
+            texto="\n".join(texto) + "\n", ruta_destino=destino, avisos=[])
+    return None
+
+
+def preparar_quitar_servicio(lanzador):
+    """Plan para mandar a la papelera la copia del servicio, o None si no la hay."""
+    ruta = servicio_propio(lanzador)
+    if not ruta:
+        return None
+    return Quitar(
+        lanzador=lanzador, accion="papelera", ruta=ruta, texto="",
+        explicacion=_("Servicio de la app: la copia con escala {ruta} irá a la papelera y volverá a "
+                      "usarse el original.").format(ruta=anfitrion.mostrar(ruta)),
     )

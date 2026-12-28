@@ -1,4 +1,4 @@
-# Manifiesto de Flatpak de Resizer (v0.3, 11-12-2026; al día para la v0.8).
+# Manifiesto de Flatpak de Resizer (v0.3, 11-12-2026; al día para la v0.9).
 # Escrito por Claude: según las normas de Flathub consultadas el 11-12-2026, un
 # manifiesto hecho con IA no se puede enviar a Flathub. Sirve para crear el
 # .flatpak que se publica en GitHub (Releases).
@@ -36,6 +36,9 @@ finish-args:
   # v0.8: copias de seguridad, en la misma carpeta que usa la AppImage. Fuera de los
   # datos del Flatpak, para que no se borren al desinstalarlo con sus datos.
   - --filesystem=xdg-data/resizer-respaldos:create
+  # v0.9: copia con escala del servicio D-Bus de la app, para cuando el escritorio la
+  # abre sin pasar por su lanzador.
+  - --filesystem=xdg-data/dbus-1/services:create
 
 modules:
   - name: resizer

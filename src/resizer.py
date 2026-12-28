@@ -34,9 +34,10 @@ from lanzadores import (  # noqa: E402
     generar_inicio, inicio_activo, inicio_de,
     es_inicio_propio, generar_inicio_propio, inicio_propio, lanzadores_de_inicio,
     preparar_quitar_propio, Quitar, reunir_respaldos, sin_modo_x11,
+    generar_servicio, preparar_quitar_servicio, servicio_propio,
 )
 
-VERSION = "0.8"
+VERSION = "0.9"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
 # Tamaño de la ventana entre usos (petición del usuario, 11-12-2026).
@@ -62,11 +63,27 @@ def guardar_tamano(ancho, alto, maximizada):
             json.dump({"ancho": ancho, "alto": alto, "maximizada": maximizada}, f)
     except OSError:
         pass  # si no se puede guardar, la próxima vez abre con el tamaño de siempre
+
+
+# v0.9: el contenido se adapta al ancho de la ventana, como en AE-5 Control.
+ANCHO_PAGINA = 1000    # ancho mínimo que se intenta dar al contenido
+MARGEN_LATERAL = 200   # hueco a cada lado cuando la ventana es ancha
+
+
+def ancho_pagina(disponible):
+    """Ancho del contenido para el hueco que hay a la derecha de la lista.
+
+    Si no caben ANCHO_PAGINA puntos, Adw.Clamp lo encoge.
+    """
+    return max(ANCHO_PAGINA, disponible - 2 * MARGEN_LATERAL)
+
+
 ESCALA_INICIAL = 1.25
 
 NOMBRE_TIPO = {
     "qt": "Qt", "electron": "Electron", "chromium": "Chromium", "gtk": "GTK",
     "java": "Java", "terminal": _("Terminal"), "desconocido": _("Desconocido"),
+    "xterm": "XTerm", "propio": _("Ajuste en la app"),
 }
 # Origen de un lanzador, tal como se enseña entre corchetes.
 NOMBRE_ORIGEN = {
@@ -74,7 +91,7 @@ NOMBRE_ORIGEN = {
     "nuevo": _("nuevo"), "externo": _("externo"),
 }
 ESCALA_MINIMA, ESCALA_MAXIMA, PASO_ESCALA = 1.0, 3.0, 0.05
-NOMBRE_METODO = {"qt": "Qt", "electron": "Electron", "gtk": "GTK", "java": "Java"}
+NOMBRE_METODO = {"qt": "Qt", "electron": "Electron", "gtk": "GTK", "java": "Java", "xterm": "XTerm"}
 METODOS_MANUALES = ["qt", "electron", "gtk", "java"]   # posiciones 1 a 4 del desplegable (Java: v0.6)
 
 
@@ -225,6 +242,9 @@ class Ventana(Adw.ApplicationWindow):
         self.propuestas_inicio = []
         self.propio = None           # v0.5: arranque propio de Resizer para la app
         self.propuesta_propio = None
+        self.propuesta_servicio = None   # v0.9: copia del servicio D-Bus de la app
+        self.pagina = None           # v0.9: Adw.Clamp de la página, para cambiarle el ancho
+        self._ajuste_ancho = 0
         self._rellenando = False
 
         # --- Barra lateral: buscador, Inicio y apps (v0.8: ajustadas y sin ajustar) ---
@@ -317,6 +337,8 @@ class Ventana(Adw.ApplicationWindow):
         punto.add_setter(etiquetas, "visible", False)
         self.add_breakpoint(punto)
 
+        self.connect("realize", lambda *_: self.get_surface().connect("layout", self._al_recolocar))
+
         reunir_respaldos()   # v0.8: las del Flatpak de antes, a la carpeta común
         self._cargar_lista()
         self._ir_al_inicio()
@@ -329,6 +351,19 @@ class Ventana(Adw.ApplicationWindow):
         # get_default_size() da el último tamaño sin maximizar.
         ancho, alto = self.get_default_size()
         guardar_tamano(ancho, alto, self.is_maximized())
+        return False
+
+    def _al_recolocar(self, *_a):
+        # La medida nueva se sabe al terminar de recolocar la ventana, no durante el aviso.
+        if not self._ajuste_ancho:
+            self._ajuste_ancho = GLib.idle_add(self._adaptar_ancho)
+
+    def _adaptar_ancho(self):
+        self._ajuste_ancho = 0
+        if self.pagina is not None:
+            ancho = ancho_pagina(self.detalle.get_width())
+            self.pagina.set_maximum_size(ancho)
+            self.pagina.set_tightening_threshold(ancho)
         return False
 
     def _cargar_lista(self):
@@ -451,7 +486,9 @@ class Ventana(Adw.ApplicationWindow):
         caja.set_margin_bottom(24)
         caja.set_margin_start(14)
         caja.set_margin_end(14)
-        self.detalle.set_child(Adw.Clamp(maximum_size=720, child=caja))
+        self.pagina = Adw.Clamp(child=caja)
+        self._adaptar_ancho()
+        self.detalle.set_child(self.pagina)
         self.detalle.get_vadjustment().set_value(0)
         return caja
 
@@ -525,6 +562,7 @@ class Ventana(Adw.ApplicationWindow):
     def _detalle_vacio(self, titulo, texto):
         estado = Adw.StatusPage(title=titulo, description=texto,
                                 icon_name="preferences-desktop-display-symbolic")
+        self.pagina = None
         self.detalle.set_child(estado)
         return estado
 
@@ -680,6 +718,9 @@ class Ventana(Adw.ApplicationWindow):
                       "cambia, cierra sesión y vuelve a entrar."), quitar))
         elif ajuste:
             caja.append(cuadro_estado("estado-aviso", pantalla, _("Ajuste hecho fuera de Resizer"), ajuste))
+        elif det.consejo:
+            caja.append(cuadro_estado("estado-aviso", pantalla, _("El tamaño se cambia dentro de la app"),
+                                      det.consejo))
         elif not det.metodo:
             caja.append(cuadro_estado(
                 "estado-aviso", "dialog-warning-symbolic", _("Sin método automático"),
@@ -692,11 +733,13 @@ class Ventana(Adw.ApplicationWindow):
 
         # Fichas
         solo_enteras = det.tipo == "java" or (det.tipo == "gtk" and det.version in ("4", "x11"))
-        if not det.metodo:
+        if det.consejo:
+            admite = _("En los ajustes de la app")
+        elif not det.metodo:
             admite = _("Elige uno a mano")
         elif solo_enteras:
             admite = _("Solo 1 o 2")
-        elif det.tipo == "gtk":
+        elif det.tipo in ("gtk", "xterm"):
             admite = _("Con decimales, solo el texto")
         else:
             admite = _("Admite decimales")
@@ -728,7 +771,8 @@ class Ventana(Adw.ApplicationWindow):
 
         # Ajuste
         grupo_ajuste = Adw.PreferencesGroup(title=_("Ajuste"),
-                                            description=_("Elige el tamaño y pulsa «Guardar»."))
+                                            description="" if det.consejo
+                                            else _("Elige el tamaño y pulsa «Guardar»."))
         if lanzador.origen == "nuevo":
             nombre = Adw.EntryRow(title=_("Nombre en el menú"))
             nombre.set_text(lanzador.nombre)
@@ -831,6 +875,10 @@ class Ventana(Adw.ApplicationWindow):
                 _("Arranque con escala de Resizer"),
                 f"{anfitrion.mostrar(self.propio.ruta)}  "
                 f"[{coma(self.propio.escala_resizer or '?')}]"))
+        servicio = servicio_propio(lanzador)
+        if servicio:
+            detalles.add_row(self._fila_info(_("Servicio de la app con escala"),
+                                             anfitrion.mostrar(servicio)))
         for entrada in self.inicios:
             if entrada.escala_resizer:
                 estado = _("con escala {escala} (puesta por Resizer)").format(
@@ -882,6 +930,8 @@ class Ventana(Adw.ApplicationWindow):
         self.propuesta_propio = None
         if propio_activo and p.texto:
             self.propuesta_propio = generar_inicio_propio(self.actual, escala, metodo, det.version)
+        # v0.9: el servicio D-Bus de la app, por si algo la abre sin su lanzador.
+        self.propuesta_servicio = generar_servicio(self.actual, escala, metodo) if p.texto else None
         # v0.4: también las entradas de inicio automático que estén activas.
         self.propuestas_inicio = [] if (not p.texto or propio_activo) else [
             pi for pi in (generar_inicio(e, escala, metodo, det.version) for e in activos)
@@ -903,6 +953,12 @@ class Ventana(Adw.ApplicationWindow):
                 _("Inicio automático: línea Exec= con {escala}").format(
                     escala=coma(formato_escala(escala))),
                 pi.exec_despues, pi.ruta_destino)
+
+        if self.propuesta_servicio is not None:
+            self._bloque_codigo(
+                _("Servicio de la app: línea Exec= con {escala}").format(
+                    escala=coma(formato_escala(escala))),
+                self.propuesta_servicio.exec_despues, self.propuesta_servicio.ruta_destino)
 
         avisos = list(p.avisos) if metodo else []   # sin método, ya lo dice el cuadro de estado
         if propio_activo and activos:
@@ -945,6 +1001,7 @@ class Ventana(Adw.ApplicationWindow):
         if p is None or not p.texto:
             return
         lanzador = self.actual
+        self.servicio_a_guardar = self.propuesta_servicio
         sobrescribe_ajena = os.path.exists(p.ruta_destino) and not (
             lanzador.origen == "usuario" and lanzador.escala_resizer)
         inicios = list(self.propuestas_inicio)
@@ -1028,8 +1085,16 @@ class Ventana(Adw.ApplicationWindow):
             except (GLib.Error, OSError, ValueError) as error:
                 fallo_inicio = _("No se ha podido poner la escala en el inicio automático: "
                                  "{error}").format(error=error)
-        if fallo_inicio:
-            self._toast(fallo_inicio)
+        # v0.9: por último, la copia del servicio D-Bus.
+        fallo_servicio = ""
+        if self.servicio_a_guardar is not None:
+            try:
+                guardar_copia(self.servicio_a_guardar)
+            except (OSError, ValueError) as error:
+                fallo_servicio = _("Guardado, pero no se ha podido poner la escala en el servicio de "
+                                   "la app: {error}").format(error=error)
+        if fallo_inicio or fallo_servicio:
+            self._toast(fallo_inicio or fallo_servicio)
         elif not comprobado:
             self._toast(_("Guardado, pero al leerlo no coincide con lo previsto."))
         elif any(not isinstance(pi, Quitar) for pi in inicios):
@@ -1050,12 +1115,15 @@ class Ventana(Adw.ApplicationWindow):
             propio = inicio_propio(entradas, self.actual)
             if propio is not None:
                 planes_inicio.append(preparar_quitar_propio(propio))
+            plan_servicio = preparar_quitar_servicio(self.actual)   # v0.9
         except ValueError as error:
             self._toast(str(error))
             return
         texto = plan.explicacion
         for q in planes_inicio:
             texto += "\n\n" + _("Inicio automático: {explicacion}").format(explicacion=q.explicacion)
+        if plan_servicio is not None:
+            texto += "\n\n" + plan_servicio.explicacion
         dialogo = Adw.AlertDialog(
             heading=_("¿Quitar el ajuste de escala?"),
             body=texto + "\n\n" + _("Puede que tengas que cerrar sesión, o reiniciar el "
@@ -1065,14 +1133,17 @@ class Ventana(Adw.ApplicationWindow):
         dialogo.set_response_appearance("quitar", Adw.ResponseAppearance.DESTRUCTIVE)
         dialogo.set_default_response("cancelar")
         dialogo.set_close_response("cancelar")
-        dialogo.connect("response", lambda _d, r: r == "quitar" and self._quitar(plan, planes_inicio))
+        dialogo.connect("response", lambda _d, r: r == "quitar" and self._quitar(
+            plan, planes_inicio, plan_servicio))
         dialogo.present(self)
 
-    def _quitar(self, plan, planes_inicio=()):
+    def _quitar(self, plan, planes_inicio=(), plan_servicio=None):
         try:
             mensaje = self._ejecutar_quitar(plan)
             for q in planes_inicio:
                 self._ejecutar_quitar(q)
+            if plan_servicio is not None:
+                self._ejecutar_quitar(plan_servicio)
         except (GLib.Error, OSError, ValueError) as error:
             # Si la papelera falla, no se borra de otra forma.
             self._toast(_("No se ha podido quitar el ajuste: {error}").format(error=error))

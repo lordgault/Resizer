@@ -8,8 +8,10 @@ entrada dice dónde y cuándo.
 Cada entrada:
   ids        nombres del lanzador (.desktop) sin la extensión, en minúsculas
   programas  nombres del programa de la línea Exec, en minúsculas
-  tipo       qt, electron, chromium, gtk o java
+  tipo       qt, electron, chromium, gtk, java, xterm o propio (v0.9: la app no hace
+             caso al lanzador, pero tiene su propio ajuste de tamaño)
   version    para gtk: "3", "4" o "x11" (solo escala entera y en modo X11)
+  consejo    para «propio»: dónde se cambia el tamaño (sí se enseña en la ventana)
   prueba     de dónde sale el dato (no se enseña en la ventana)
 
 Para proponer una app nueva: abrir un aviso (issue) en
@@ -18,6 +20,8 @@ de su lanzador y el ajuste que le funciona.
 """
 
 import os
+
+from traduccion import _
 
 CONOCIDAS = (
     {
@@ -72,6 +76,27 @@ CONOCIDAS = (
         "version": "3",
         "prueba": "PC de Patrick, Ubuntu + GNOME (Wayland), 22-12-2026: crece con "
                   "GDK_DPI_SCALE=1.5 (registro, entrada 96)",
+    },
+    {
+        "nombre": "XTerm",
+        "ids": ("debian-xterm", "debian-uxterm", "xterm", "uxterm"),
+        "programas": ("xterm", "uxterm"),
+        "tipo": "xterm",
+        "version": "",
+        "prueba": "contenedor de Claude, 28-12-2026: la ventana crece con -fa Monospace -fs "
+                  "(registro, entrada 106)",
+    },
+    {
+        "nombre": "Steam",
+        "ids": ("steam", "com.valvesoftware.steam"),
+        "programas": ("steam",),
+        "tipo": "propio",
+        "version": "",
+        "consejo": _("Steam no hace caso a la escala de su lanzador. Cámbiala dentro de Steam: en "
+                     "sus ajustes, apartado Accesibilidad."),
+        "prueba": "PC de Patrick, 28-12-2026: ni STEAM_FORCE_DESKTOPUI_SCALING ni "
+                  "-forcedesktopscaling; sí el ajuste de Accesibilidad (registro, entradas 96, "
+                  "105 y 106)",
     },
 )
 
