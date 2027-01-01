@@ -24,6 +24,8 @@ Algunas apps se ven demasiado pequeñas en pantallas de alta resolución, y la e
 - Guarda el cambio en una **copia** del lanzador en `~/.local/share/applications`; el original del sistema no se toca.
 - Si el único lanzador de una app está en tu carpeta personal, antes de cambiarlo guarda una **copia de seguridad exacta**.
 - **«Quitar ajuste»** lo deja todo como estaba: la copia de Resizer va a la papelera y, si había copia de seguridad, vuelve el lanzador de antes.
+- **«Quitar todos…»**, en Inicio, hace lo mismo con todas las apps ajustadas a la vez. Úsalo antes de desinstalar Resizer si no quieres conservar los ajustes: al desinstalarlo, los lanzadores ajustados se quedan como están.
+- Te avisa en **«Para revisar»** si una app ajustada ya no está en el equipo (su lanzador se quedaría en el menú sin abrir nada) o si una actualización ha cambiado su lanzador original.
 - Si la app **arranca sola al iniciar sesión** (como pCloud, que se queda en la bandeja), la escala se pone también en su entrada de `~/.config/autostart`, con copia de seguridad. Si no, la app arrancaría sin escala y su icono del menú solo traería al frente la que ya está abierta.
 - Algunas apps, como pCloud, reescriben su archivo de inicio al arrancar y quitan la escala. Para ellas, **«Abrir al iniciar sesión con esta escala»** crea un arranque propio de Resizer (`~/.config/autostart/resizer-….desktop`) que la app no toca; antes hay que desactivar el arranque en los ajustes de la app.
 - El escritorio puede abrir algunas apps de GNOME sin usar su lanzador, a través de su servicio D-Bus. Para que tampoco pierdan la escala, Resizer guarda una copia de ese servicio en `~/.local/share/dbus-1/services`; «Quitar ajuste» la manda a la papelera.
@@ -34,6 +36,8 @@ Si la app ya estaba abierta, ciérrala del todo antes de probar. Puede que tenga
 
 **Si vienes de la 0.6 o anterior:** en Wayland, los ajustes de apps GTK con escala 2 podían no tener efecto. Resizer los marca desde la 0.8 en amarillo; elige la app y pulsa «Guardar» para rehacerlos.
 
+**Si vienes de la 0.8 o la 0.9:** si en Inicio aparece «Para revisar», abre cada app de ese grupo y sigue lo que indica.
+
 **Si vienes de la 0.8:** tus ajustes siguen funcionando. Para que las apps de GNOME ya ajustadas tengan también la escala en su servicio D-Bus, elígelas y pulsa «Guardar» otra vez.
 
 ## Instalar
@@ -42,10 +46,10 @@ Hay dos formatos: **Flatpak** (recomendado, funciona en cualquier distribución 
 
 ### Flatpak
 
-Descarga `resizer-v0.9.flatpak` de la [última versión](https://github.com/lordgault/Resizer/releases/latest) e instálalo:
+Descarga `resizer-v1.0.flatpak` de la [última versión](https://github.com/lordgault/Resizer/releases/latest) e instálalo:
 
 ```
-flatpak install resizer-v0.9.flatpak
+flatpak install resizer-v1.0.flatpak
 ```
 
 Necesita el runtime de GNOME 51, que Flatpak descarga de Flathub si no lo tienes.
@@ -58,11 +62,11 @@ Necesita el runtime de GNOME 51, que Flatpak descarga de Flathub si no lo tienes
 
 ### AppImage
 
-Descarga `resizer-v0.9.AppImage` de la [última versión](https://github.com/lordgault/Resizer/releases/latest), dale permiso de ejecución y ábrela:
+Descarga `resizer-v1.0.AppImage` de la [última versión](https://github.com/lordgault/Resizer/releases/latest), dale permiso de ejecución y ábrela:
 
 ```
-chmod +x resizer-v0.9.AppImage
-./resizer-v0.9.AppImage
+chmod +x resizer-v1.0.AppImage
+./resizer-v1.0.AppImage
 ```
 
 También puedes darle permiso desde el gestor de archivos (Propiedades → «Ejecutable como programa») y abrirla con doble clic.
@@ -79,7 +83,7 @@ También puedes darle permiso desde el gestor de archivos (Propiedades → «Eje
 
 ```
 flatpak-builder --force-clean --repo=repo builddir flatpak/io.github.lordgault.Resizer.yml
-flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo repo resizer-v0.9.flatpak io.github.lordgault.Resizer
+flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo repo resizer-v1.0.flatpak io.github.lordgault.Resizer
 ```
 
 **AppImage**, con [appimagetool](https://github.com/AppImage/appimagetool/releases):
@@ -104,7 +108,7 @@ python3 -B po/extraer.py
 
 ## Estado
 
-Versión 0.9, probada en Ubuntu con GNOME. Se publica en GitHub como Flatpak y AppImage; no en Flathub.
+Versión 1.0, probada en Ubuntu con GNOME. Se publica en GitHub como Flatpak y AppImage; no en Flathub.
 
 ## Licencia
 
@@ -125,7 +129,8 @@ Some apps look too small on high-resolution screens, and GNOME's scaling changes
 
 - Detects what each app is built with (Qt, GTK, Electron…) and picks how to scale it: `QT_SCALE_FACTOR` for Qt, `--force-device-scale-factor` for Electron, `GDK_SCALE` for GTK (whole numbers only; GTK 3 with decimals uses `GDK_DPI_SCALE`, text only; GTK 4 has no per-app decimal scaling; on Wayland GTK ignores `GDK_SCALE`, so at scale 2 Resizer opens the app in X11 mode), `JAVA_TOOL_OPTIONS=-Dsun.java2d.uiScale` for Java (whole numbers only), and a bigger font for XTerm and UXTerm. Steam ignores its launcher's scale, so Resizer points you to Steam's own setting, under Accessibility. It also follows launcher scripts (LibreOffice, Mozilla browsers, Remmina…) and keeps its own list of known apps with tested settings (`src/conocidas.py`); if one of your apps isn't recognised, open an issue with its name and its launcher's `Exec` line. You can also choose the method by hand.
 - Saves the change in a **copy** of the launcher in `~/.local/share/applications`; the system's original is never touched. When an app's only launcher is in your home folder, it keeps an **exact backup** first.
-- **“Remove Adjustment”** puts everything back as it was.
+- **“Remove Adjustment”** puts everything back as it was, and **“Remove All…”**, on the Home page, does it for every adjusted app at once. Use it before uninstalling Resizer if you don't want to keep the adjustments: uninstalling leaves adjusted launchers as they are.
+- **“Needs review”** lists adjusted apps that are no longer on the computer (their launcher would stay in the menu and open nothing) or whose original launcher has been changed by an update.
 - If the app **starts automatically at login** (like pCloud, which stays in the tray), the scale is also set in its `~/.config/autostart` entry, with a backup. Some apps, such as pCloud, rewrite that file and remove the scale; for them, **“Open at login with this scale”** creates Resizer's own autostart entry instead (turn off the app's own autostart first).
 - The desktop can open some GNOME apps without their launcher, through their D-Bus service. So that they keep the scale, Resizer saves a copy of that service in `~/.local/share/dbus-1/services`; “Remove Adjustment” sends it to the Trash.
 - **“Add…”** creates launchers for programs and AppImages that have none, using the AppImage's own icon, without duplicating existing launchers.
@@ -133,8 +138,8 @@ Some apps look too small on high-resolution screens, and GNOME's scaling changes
 
 If the app was already open, close it completely first. You may need to log out and back in, or restart the computer, for GNOME's applications menu to notice changes. **Coming from 0.6 or earlier:** scale 2 on GTK apps could have no effect on Wayland; Resizer 0.8 and later mark those adjustments in yellow, and saving them again fixes them. **Coming from 0.8:** your adjustments keep working; save your adjusted GNOME apps again to add the scale to their D-Bus service too.
 
-**Install (Flatpak, recommended):** download `resizer-v0.9.flatpak` from the [latest release](https://github.com/lordgault/Resizer/releases/latest) and run `flatpak install resizer-v0.9.flatpak` (needs the GNOME 51 runtime from Flathub). The Flatpak reads the system **read-only** and writes only to `~/.local/share/applications`, `~/.local/share/resizer-respaldos` (backups), `~/.config/autostart`, `~/.local/share/dbus-1/services` (scaled D-Bus services) and the Trash.
+**Install (Flatpak, recommended):** download `resizer-v1.0.flatpak` from the [latest release](https://github.com/lordgault/Resizer/releases/latest) and run `flatpak install resizer-v1.0.flatpak` (needs the GNOME 51 runtime from Flathub). The Flatpak reads the system **read-only** and writes only to `~/.local/share/applications`, `~/.local/share/resizer-respaldos` (backups), `~/.config/autostart`, `~/.local/share/dbus-1/services` (scaled D-Bus services) and the Trash.
 
-**Install (AppImage):** download `resizer-v0.9.AppImage` from the same release, run `chmod +x resizer-v0.9.AppImage` and open it. It is a **lightweight** AppImage that uses your system's Python 3, GTK 4 and **libadwaita 1.5 or newer** (Ubuntu 24.04 has libadwaita 1.5 in its repositories; if missing, install `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-adw-1` on Ubuntu/Debian, or `python3-gobject`, `gtk4` and `libadwaita` on Fedora). It does not need `libfuse2`. It does not add itself to the menu or update itself. Since 0.8 the Flatpak and the AppImage keep launcher backups in the same folder, `~/.local/share/resizer-respaldos`; the Flatpak copies its older backups there when opened, so open it once before uninstalling it.
+**Install (AppImage):** download `resizer-v1.0.AppImage` from the same release, run `chmod +x resizer-v1.0.AppImage` and open it. It is a **lightweight** AppImage that uses your system's Python 3, GTK 4 and **libadwaita 1.5 or newer** (Ubuntu 24.04 has libadwaita 1.5 in its repositories; if missing, install `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-adw-1` on Ubuntu/Debian, or `python3-gobject`, `gtk4` and `libadwaita` on Fedora). It does not need `libfuse2`. It does not add itself to the menu or update itself. Since 0.8 the Flatpak and the AppImage keep launcher backups in the same folder, `~/.local/share/resizer-respaldos`; the Flatpak copies its older backups there when opened, so open it once before uninstalling it.
 
 **Build:** see the commands above (`sh appimage/construir.sh /path/to/appimagetool-x86_64.AppImage` for the AppImage). **License:** Copyright © 2026 Patrick. GPL-3.0-or-later, see [LICENSE](LICENSE).

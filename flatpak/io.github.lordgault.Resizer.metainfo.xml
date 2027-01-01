@@ -64,6 +64,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="1.0" date="2027-01-01">
+      <description>
+        <p>Resizer now tells you when an adjusted app has been uninstalled or its launcher has been changed by an update. A new button removes all adjustments at once. Launchers that start a script with its interpreter (python3, bash, sh -c) are recognised, launchers written with spaces around the equals sign get the scale, and more GTK 4 apps are identified correctly.</p>
+      </description>
+    </release>
     <release version="0.9" date="2026-12-28">
       <description>
         <p>The content now adapts to the width of the window. XTerm and UXTerm can be enlarged, and Python apps that load their code from another folder are recognised. GNOME apps opened through their D-Bus service, without their launcher, also keep the scale. For Steam, Resizer points to Steam's own setting.</p>

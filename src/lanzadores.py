@@ -26,11 +26,16 @@ Funciones que usará la ventana:
   - buscar_respaldo(ruta): dónde está ahora una copia de seguridad (v0.8)
   - generar_servicio(...), servicio_propio(lanzador), preparar_quitar_servicio(ruta, ...):
     la escala también en el servicio D-Bus de la app (v0.9)
+  - estado_copia(lanzador) -> '', 'falta' o 'cambiada': si la app de una copia ya no está
+    o su lanzador original ha cambiado (v1.0)
+  - programa_efectivo(exec) -> programa o script que se abre de verdad (v1.0)
+  - planes_quitar(lanzador), planes_quitar_todo(): todo lo que hay que deshacer (v1.0)
 """
 
 import locale
 import os
 import re
+import shlex
 from dataclasses import dataclass, field
 
 import anfitrion
@@ -76,6 +81,9 @@ CLAVE_RESPALDO = "X-Resizer-Respaldo"   # v0.2.4: copia de lo que había antes
 CLAVE_CREADO = "X-Resizer-Creado"
 # v0.5: en el arranque propio de Resizer, el lanzador del menú del que sale.
 CLAVE_LANZADOR = "X-Resizer-Lanzador"
+# v1.0: ruta del lanzador original del que sale la copia. Si desaparece, es que la
+# app se ha desinstalado y la copia sobra.
+CLAVE_ORIGINAL = "X-Resizer-Original"
 
 
 # ---------------------------------------------------------------------------
@@ -274,15 +282,118 @@ def es_flatpak_run(trozos):
     return None
 
 
+RE_VARIABLE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+# Opciones de env que llevan su valor en el argumento siguiente (manual de GNU env).
+ENV_CON_VALOR = ("-u", "--unset", "-C", "--chdir")
+
+
+def _tras_opciones_env(trozos):
+    """Posición detrás de 'env' y sus opciones: ahí van las variables (v1.0)."""
+    i = 1
+    while i < len(trozos) and trozos[i][0].startswith("-"):
+        i += 2 if trozos[i][0] in ENV_CON_VALOR else 1
+    return min(i, len(trozos))
+
+
 def ejecutable_de(exec_linea):
-    """Primer argumento que es el programa (salta 'env' y VAR=valor)."""
+    """Primer argumento que es el programa (salta 'env', sus opciones y VAR=valor)."""
     trozos = trozos_exec(exec_linea)
     i = 0
     if trozos and os.path.basename(trozos[0][0]) == "env":
-        i = 1
-        while i < len(trozos) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", trozos[i][0]):
+        i = _tras_opciones_env(trozos)
+        while i < len(trozos) and RE_VARIABLE.match(trozos[i][0]):
             i += 1
     return (trozos[i][0], i) if i < len(trozos) else ("", i)
+
+
+# v1.0: programas que solo abren otro: «python3 app.py», «bash app.sh», «sh -c "app"».
+RE_SHELL = re.compile(r"^(sh|bash|dash|zsh)$")
+RE_PYTHON = re.compile(r"^python[0-9.]*$")
+RE_INTERPRETE = re.compile(r"^(sh|bash|dash|zsh|python[0-9.]*|perl|ruby|gjs|gjs-console)$")
+# Órdenes que suelen ir delante de la app en «sh -c "sleep 5; app"».
+ORDENES_PREVIAS = ("sleep", "export", "test", "[", "true", "unset", "set")
+
+
+def _expandir(ruta, carpeta=""):
+    """$HOME, ~ y rutas relativas a una carpeta, si se sabe cuál es."""
+    casa = os.path.expanduser("~")
+    ruta = re.sub(r"^(~|\$HOME|\$\{HOME\})(?=/|$)", lambda _m: casa, ruta)
+    if "/" in ruta and not os.path.isabs(ruta) and carpeta:
+        ruta = os.path.normpath(os.path.join(carpeta, ruta))
+    return ruta
+
+
+def _programa_de_orden(orden, carpeta=""):
+    """(programa, tal como está escrito) de una orden de shell, o ('', '')."""
+    for parte in re.split(r"&&|\|\||[;|&\n]", orden):
+        try:
+            palabras = shlex.split(parte)
+        except ValueError:
+            return "", ""
+        while palabras and (palabras[0] in ("exec", "env", "nohup") or RE_VARIABLE.match(palabras[0])):
+            palabras.pop(0)
+        if not palabras or palabras[0] in ORDENES_PREVIAS:
+            continue
+        if palabras[0] == "cd":
+            if len(palabras) > 1:
+                carpeta = _expandir(palabras[1], carpeta)
+            continue
+        programa = _expandir(palabras[0], carpeta)
+        if "$" in programa or "`" in programa or programa.startswith(("-", "(", "{")):
+            return "", ""
+        return programa, palabras[0]
+    return "", ""
+
+
+@dataclass
+class _Orden:
+    programa: str          # lo que se abre de verdad
+    interprete: str = ""   # python3, bash, gjs... si programa es un script que abre otro
+    posicion: int = -1     # argumento detrás del que van las opciones; -1 si no se sabe
+    escrito: str = ""      # con «sh -c», el programa tal como está en el texto
+
+
+def _analizar(exec_linea, carpeta=""):
+    trozos = trozos_exec(exec_linea)
+    programa, i = ejecutable_de(exec_linea)
+    if not programa:
+        return _Orden("")
+    base = os.path.basename(programa)
+    if not RE_INTERPRETE.match(base):
+        return _Orden(programa, posicion=i)
+    j = i + 1
+    while j < len(trozos) and trozos[j][0].startswith("-"):
+        opcion = trozos[j][0]
+        if RE_SHELL.match(base) and re.match(r"^-[a-z]*c$", opcion):
+            if j + 1 >= len(trozos):
+                return _Orden(programa)
+            destino, escrito = _programa_de_orden(trozos[j + 1][0], carpeta)
+            if not destino:
+                return _Orden(programa)
+            return _Orden(destino, posicion=j + 1, escrito=escrito)
+        if RE_PYTHON.match(base):
+            if opcion in ("-m", "-c"):
+                return _Orden(programa)
+            if opcion in ("-W", "-X"):
+                j += 1
+        j += 1
+    if j >= len(trozos) or trozos[j][0].startswith("%"):
+        return _Orden(programa, posicion=i)
+    guion = _expandir(trozos[j][0], carpeta)
+    if not os.path.isabs(guion):
+        if not carpeta:
+            return _Orden(programa, posicion=j)
+        guion = os.path.normpath(os.path.join(carpeta, guion))
+    return _Orden(guion, interprete=base, posicion=j)
+
+
+def programa_efectivo(exec_linea, carpeta=""):
+    """(programa o script que se abre de verdad, intérprete con el que se abre o '') (v1.0).
+
+    carpeta: la clave Path= del lanzador, para los scripts con ruta relativa.
+    """
+    orden = _analizar(exec_linea, carpeta)
+    return orden.programa, orden.interprete
 
 
 # ---------------------------------------------------------------------------
@@ -305,12 +416,14 @@ PATRONES_ESCALA = (
 # tamaño 7 la ventana mide lo mismo que sin opciones (484×316 puntos, probado con
 # XTerm en el contenedor de Claude, 28-12-2026).
 LETRA_XTERM = 7
-RE_XTERM = re.compile(r"(?<= )-fa Monospace -fs [0-9.]+(?= |$)")
+RE_XTERM = re.compile(r" -fa Monospace -fs [0-9.]+(?=[ \"';&|]|$)")
+# v1.0: la opción de Electron dentro de un «sh -c "…"».
+RE_ELECTRON_DENTRO = re.compile(r" --force-device-scale-factor=[0-9.]+(?=[ \"';&|]|$)")
 
 
 def quitar_escala(exec_linea):
     """Quita ajustes de escala anteriores (de Resizer o hechos a mano)."""
-    exec_linea = RE_XTERM.sub("", exec_linea).strip()
+    exec_linea = RE_ELECTRON_DENTRO.sub("", RE_XTERM.sub("", exec_linea)).strip()
     trozos = trozos_exec(exec_linea)
     con_escala = any(any(p.match(t[0]) for p in PATRONES_ESCALA) for t in trozos)
     con_x11 = con_escala and any(t[0] == "--env=GDK_BACKEND=x11,wayland" for t in trozos)
@@ -325,7 +438,7 @@ def quitar_escala(exec_linea):
     # Un 'env' que se ha quedado sin variables sobra.
     trozos = trozos_exec(exec_linea)
     if len(trozos) >= 2 and os.path.basename(trozos[0][0]) == "env" \
-            and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", trozos[1][0]):
+            and not RE_VARIABLE.match(trozos[1][0]) and not trozos[1][0].startswith("-"):
         exec_linea = exec_linea[trozos[1][1]:]
     return exec_linea
 
@@ -335,8 +448,18 @@ def escala_actual(exec_linea):
     for texto, _i, _f in trozos_exec(exec_linea):
         if any(p.match(texto) for p in PATRONES_ESCALA):
             return texto
-    letra = RE_XTERM.search(exec_linea)
-    return letra.group(0) if letra else ""
+    dentro = RE_XTERM.search(exec_linea) or RE_ELECTRON_DENTRO.search(exec_linea)
+    return dentro.group(0).strip() if dentro else ""
+
+
+def metodo_puesto(exec_linea):
+    """Método con el que está puesta la escala de la línea, o '' si no tiene (v1.0)."""
+    ajuste = escala_actual(exec_linea)
+    for marca, metodo in (("QT_SCALE", "qt"), ("GDK_", "gtk"), ("--force-device", "electron"),
+                          ("JAVA_TOOL", "java"), ("-fa ", "xterm")):
+        if marca in ajuste:
+            return metodo
+    return ""
 
 
 def _insertar(exec_linea, posicion, texto):
@@ -351,23 +474,36 @@ def anadir_variable(exec_linea, variable, valor):
         _run, i_id = flatpak
         return _insertar(exec_linea, trozos[i_id][1], f"--env={variable}={valor}")
     if trozos and os.path.basename(trozos[0][0]) == "env":
-        return _insertar(exec_linea, trozos[1][1] if len(trozos) > 1 else len(exec_linea),
+        i = _tras_opciones_env(trozos)   # v1.0: «env -u OTRA VAR=valor programa»
+        return _insertar(exec_linea, trozos[i][1] if i < len(trozos) else len(exec_linea),
                          f"{variable}={valor}")
     return f"env {variable}={valor} {exec_linea}"
 
 
 def anadir_opcion(exec_linea, opcion):
-    """Añade una opción justo detrás del programa (o del id, si es Flatpak)."""
+    """Añade una opción justo detrás del programa (o del id, si es Flatpak).
+
+    v1.0: si la línea abre un script con su intérprete, detrás del script; con
+    «sh -c», dentro de las comillas. Devuelve '' si no se sabe dónde ponerla.
+    """
     trozos = trozos_exec(exec_linea)
     flatpak = es_flatpak_run(trozos)
     if flatpak:
         _run, i_id = flatpak
         fin = trozos[i_id][2]
     else:
-        _prog, i = ejecutable_de(exec_linea)
-        if i >= len(trozos):
-            return exec_linea + " " + opcion
-        fin = trozos[i][2]
+        orden = _analizar(exec_linea)
+        if orden.posicion < 0:
+            return ""
+        _texto, inicio, fin = trozos[orden.posicion]
+        if orden.escrito:
+            sitio = re.search(r"(?<![\w./-])" + re.escape(orden.escrito) + r"(?![\w./-])",
+                              exec_linea[inicio:fin])
+            if not sitio:
+                return ""
+            fin = inicio + sitio.end()
+            # Si el programa va entre comillas dentro del texto, la opción va detrás de ellas.
+            fin += len(re.match(r"(\\+\"|')?", exec_linea[fin:]).group(0))
     return exec_linea[:fin] + " " + opcion + exec_linea[fin:]
 
 
@@ -480,6 +616,9 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
         exec_despues = ""
     else:
         exec_despues = nueva_exec(base.exec)
+        if not exec_despues:
+            avisos.append(_("No sé en qué sitio de esta línea Exec poner la opción de escala. "
+                            "Prueba con otro método."))
 
     if metodo == "gtk" and escala != int(escala) and version_gtk == "3":
         avisos.append(_("GTK 3 con decimales: GDK_DPI_SCALE solo agranda el texto, no los iconos "
@@ -499,6 +638,9 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
     texto = ""
     if exec_despues:
         nuevas, grupo, marcada = [], None, False
+        marcas = [f"{CLAVE_RESIZER}={valor}"]
+        if base.origen in ("sistema", "flatpak", "snap"):
+            marcas.append(f"{CLAVE_ORIGINAL}={anfitrion.mostrar(base.ruta)}")
         for linea in base.lineas:
             limpia = linea.strip()
             if limpia.startswith("[") and limpia.endswith("]"):
@@ -507,24 +649,26 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
                     pos = len(nuevas)
                     while pos > 0 and not nuevas[pos - 1].strip():
                         pos -= 1
-                    nuevas.insert(pos, f"{CLAVE_RESIZER}={valor}")
+                    nuevas[pos:pos] = marcas
                     marcada = True
                 grupo = limpia[1:-1]
                 nuevas.append(linea)
                 continue
-            if limpia.startswith(CLAVE_RESIZER + "="):
+            if _valor_linea(limpia, CLAVE_RESIZER) is not None \
+                    or _valor_linea(limpia, CLAVE_ORIGINAL) is not None:
                 continue
             # v0.8: con DBusActivatable=true el escritorio puede abrir la app por D-Bus,
             # sin la línea Exec, y la escala se perdería.
             if grupo == "Desktop Entry" and re.match(r"DBusActivatable\s*=\s*true$", limpia, re.I):
                 nuevas.append("DBusActivatable=false")
                 continue
-            if limpia.startswith("Exec=") and grupo is not None:
-                nuevas.append("Exec=" + nueva_exec(limpia[5:]))
+            orden = _valor_linea(limpia, "Exec")
+            if orden is not None and grupo is not None:
+                nuevas.append("Exec=" + (nueva_exec(orden) or orden))
                 continue
             nuevas.append(linea)
         if grupo == "Desktop Entry" and not marcada:
-            nuevas.append(f"{CLAVE_RESIZER}={valor}")
+            nuevas += marcas
         texto = "\n".join(nuevas) + "\n"
 
     return Propuesta(
@@ -539,11 +683,17 @@ def generar_copia(lanzador, escala, metodo, version_gtk=""):
     )
 
 
+def _valor_linea(linea, clave):
+    """Valor si la línea es «clave=valor», o None. Admite espacios junto al «=» (v1.0)."""
+    nombre, igual, valor = linea.partition("=")
+    return valor.strip() if igual and nombre.strip() == clave else None
+
+
 def _valor_clave(lineas, clave):
     for linea in lineas:
-        limpia = linea.strip()
-        if limpia.startswith(clave + "="):
-            return limpia[len(clave) + 1:]
+        valor = _valor_linea(linea, clave)
+        if valor is not None:
+            return valor
     return ""
 
 
@@ -657,6 +807,82 @@ def guardar_copia(propuesta, carpeta_respaldos=None, prefijo_respaldo=""):
 
 
 # ---------------------------------------------------------------------------
+# Copias que se han quedado atrás (v1.0, 01-01-2027)
+# ---------------------------------------------------------------------------
+# La copia de Resizer tapa al lanzador original. Si la app se desinstala, la copia
+# sigue en el menú y no abre nada; si una actualización cambia el original, la
+# copia sigue con la orden antigua.
+
+def _se_ve_desde_aqui(ruta):
+    """False si dentro de Flatpak esa ruta no se ve: que no aparezca no dice nada."""
+    if not anfitrion.EN_FLATPAK:
+        return True
+    visibles = (os.path.expanduser("~"), "/var/home", "/var/lib/flatpak", "/var/lib/snapd/desktop",
+                "/run/media")
+    if any(ruta == v or ruta.startswith(v + "/") for v in visibles):
+        return True
+    return ruta.split("/")[1] not in ("app", "boot", "dev", "efi", "proc", "root", "run", "sys",
+                                      "tmp", "var")
+
+
+def _falta_ruta(ruta):
+    return _se_ve_desde_aqui(ruta) and not os.path.lexists(anfitrion.local(ruta))
+
+
+def _falta_programa(lanzador):
+    """True si el programa del lanzador no está en el equipo. En caso de duda, False."""
+    trozos = trozos_exec(lanzador.exec)
+    flatpak = es_flatpak_run(trozos)
+    if flatpak:
+        return not any(os.path.lexists(os.path.join(base, trozos[flatpak[1]][0])) for base in (
+            os.path.expanduser("~/.local/share/flatpak/app"), "/var/lib/flatpak/app"))
+    programa, _interprete = programa_efectivo(lanzador.exec, _valor_clave(lanzador.lineas, "Path"))
+    if not programa:
+        return False
+    if os.path.isabs(programa):
+        return _falta_ruta(programa)
+    return "/" not in programa and not anfitrion.which(programa)
+
+
+def _orden_base(exec_linea):
+    """La orden sin nada de lo que pone Resizer, para comparar la copia con el original."""
+    textos = [t[0] for t in trozos_exec(quitar_escala(exec_linea))]
+    textos = [t for t in textos if t not in PERMISO_X11
+              and not re.match(r"^(--env=)?GDK_BACKEND=x11(,wayland)?$", t)]
+    if len(textos) > 1 and os.path.basename(textos[0]) == "env" \
+            and not RE_VARIABLE.match(textos[1]) and not textos[1].startswith("-"):
+        textos.pop(0)
+    return textos
+
+
+def _ordenes(lineas):
+    return [_orden_base(v) for v in (_valor_linea(l, "Exec") for l in lineas) if v is not None]
+
+
+def estado_copia(lanzador):
+    """Si una copia de Resizer se ha quedado atrás: 'falta', 'cambiada' o ''.
+
+    'falta': la app ya no está (desinstalada, movida o en un disco sin conectar).
+    'cambiada': la orden o el icono ya no coinciden con los del original.
+    """
+    if lanzador.origen != "usuario" or not lanzador.escala_resizer:
+        return ""
+    original = lanzador.original
+    if original is None:
+        if _valor_clave(lanzador.lineas, CLAVE_RESPALDO):
+            return ""   # el lanzador era del usuario: «Quitar ajuste» se lo devuelve
+        ruta = _valor_clave(lanzador.lineas, CLAVE_ORIGINAL)
+        return "falta" if (ruta and _falta_ruta(ruta)) or _falta_programa(lanzador) else ""
+    if _ordenes(lanzador.lineas) != _ordenes(original.lineas) or lanzador.icono != original.icono:
+        return "cambiada"
+    propio = servicio_propio(lanzador)
+    servicio = _servicio_original(lanzador) if propio else None
+    if servicio and _ordenes(_leer_servicio(propio) or []) != _ordenes(servicio):
+        return "cambiada"
+    return ""
+
+
+# ---------------------------------------------------------------------------
 # Quitar el ajuste (v0.1.3, 11-12-2026)
 # ---------------------------------------------------------------------------
 
@@ -710,13 +936,22 @@ def preparar_quitar(lanzador):
                 ruta=anfitrion.mostrar(lanzador.ruta),
                 original=anfitrion.mostrar(lanzador.original.ruta)),
         )
+    if estado_copia(lanzador) == "falta":
+        return Quitar(
+            lanzador=lanzador, accion="papelera", ruta=lanzador.ruta, texto="",
+            explicacion=_("No encuentro la app, así que su lanzador ya no abre nada: la copia {ruta} "
+                          "irá a la papelera y dejará de salir en el menú.").format(
+                ruta=anfitrion.mostrar(lanzador.ruta)),
+        )
     nuevas = []
     for linea in lanzador.lineas:
         limpia = linea.strip()
-        if limpia.startswith(CLAVE_RESIZER + "=") or limpia.startswith(CLAVE_RESPALDO + "="):
+        if any(_valor_linea(limpia, c) is not None
+               for c in (CLAVE_RESIZER, CLAVE_RESPALDO, CLAVE_ORIGINAL)):
             continue
-        if limpia.startswith("Exec="):
-            nuevas.append("Exec=" + quitar_escala(limpia[5:]))
+        orden = _valor_linea(limpia, "Exec")
+        if orden is not None:
+            nuevas.append("Exec=" + quitar_escala(orden))
             continue
         nuevas.append(linea)
     return Quitar(
@@ -895,7 +1130,7 @@ def lanzador_de_programa(ruta, lanzadores):
         for candidato in (lanzador, lanzador.original):
             if candidato is None:
                 continue
-            programa, _i = ejecutable_de(candidato.exec)
+            programa, _int = programa_efectivo(candidato.exec, _valor_clave(candidato.lineas, "Path"))
             if not programa:
                 continue
             if not os.path.isabs(programa):
@@ -1041,13 +1276,15 @@ def programas_de(exec_linea):
     flatpak = es_flatpak_run(trozos)
     if flatpak:
         return {"flatpak:" + trozos[flatpak[1]][0]}
-    programa, _i = ejecutable_de(exec_linea)
+    programa, _interprete = programa_efectivo(exec_linea)
     if not programa:
         return set()
     if not os.path.isabs(programa):
-        programa = anfitrion.which(programa)
-        if not programa:
-            return set()
+        # v1.0: si ya no está en el equipo, se compara por su nombre.
+        encontrado = anfitrion.which(programa)
+        if not encontrado:
+            return set() if GENERICOS.match(os.path.basename(programa)) else {programa}
+        programa = encontrado
     candidatos = {programa, anfitrion.real(programa)}
     candidatos.update(destinos_de_script(programa))
     candidatos.update(anfitrion.real(d) for d in list(candidatos))
@@ -1210,6 +1447,20 @@ def servicio_propio(lanzador):
     return ruta if lineas and _valor_clave(lineas, CLAVE_RESIZER) else ""
 
 
+def _servicio_original(lanzador):
+    """Líneas del servicio D-Bus de la app, o None si no hay uno que se pueda copiar."""
+    nombre = _nombre_servicio(lanzador)
+    for carpeta in _carpetas_de_servicios():
+        lineas = _leer_servicio(os.path.join(carpeta, nombre + ".service"))
+        if lineas is None:
+            continue
+        if _valor_clave(lineas, "Name") != nombre or not _valor_clave(lineas, "Exec") \
+                or _valor_clave(lineas, "SystemdService"):
+            return None
+        return lineas
+    return None
+
+
 def generar_servicio(lanzador, escala, metodo):
     """Propuesta con la copia del servicio D-Bus de la app, o None. No escribe nada.
 
@@ -1217,43 +1468,110 @@ def generar_servicio(lanzador, escala, metodo):
     hizo Resizer (no se toca) o si lo arranca systemd (SystemdService: no se usaría
     la línea Exec).
     """
-    nombre = _nombre_servicio(lanzador)
-    destino = os.path.join(CARPETA_SERVICIOS, nombre + ".service")
+    destino = os.path.join(CARPETA_SERVICIOS, _nombre_servicio(lanzador) + ".service")
     if os.path.lexists(destino) and not servicio_propio(lanzador):
         return None
-    for carpeta in _carpetas_de_servicios():
-        lineas = _leer_servicio(os.path.join(carpeta, nombre + ".service"))
-        if lineas is None:
-            continue
-        orden = _valor_clave(lineas, "Exec")
-        if _valor_clave(lineas, "Name") != nombre or not orden or _valor_clave(lineas, "SystemdService"):
-            return None
-        nueva = poner_escala(orden, escala, metodo)
-        if not nueva:
-            return None
-        # D-Bus no busca el programa en el PATH: hace falta la ruta completa.
-        nueva = re.sub(r"^env ", "/usr/bin/env ", nueva)
-        texto = []
-        for linea in lineas:
-            if linea.strip().startswith(CLAVE_RESIZER + "="):
-                continue
-            if linea.strip().startswith("Exec="):
-                texto += ["Exec=" + nueva, f"{CLAVE_RESIZER}={formato_escala(escala)}"]
-                continue
-            texto.append(linea)
-        return Propuesta(
-            lanzador=lanzador, metodo=metodo, escala=escala, exec_antes=orden, exec_despues=nueva,
-            texto="\n".join(texto) + "\n", ruta_destino=destino, avisos=[])
-    return None
-
-
-def preparar_quitar_servicio(lanzador):
-    """Plan para mandar a la papelera la copia del servicio, o None si no la hay."""
-    ruta = servicio_propio(lanzador)
-    if not ruta:
+    lineas = _servicio_original(lanzador)
+    if lineas is None:
         return None
+    orden = _valor_clave(lineas, "Exec")
+    nueva = poner_escala(orden, escala, metodo)
+    if not nueva:
+        return None
+    # D-Bus no busca el programa en el PATH: hace falta la ruta completa.
+    nueva = re.sub(r"^env ", "/usr/bin/env ", nueva)
+    texto = []
+    for linea in lineas:
+        if _valor_linea(linea, CLAVE_RESIZER) is not None:
+            continue
+        if _valor_linea(linea, "Exec") is not None:
+            texto += ["Exec=" + nueva, f"{CLAVE_RESIZER}={formato_escala(escala)}"]
+            continue
+        texto.append(linea)
+    return Propuesta(
+        lanzador=lanzador, metodo=metodo, escala=escala, exec_antes=orden, exec_despues=nueva,
+        texto="\n".join(texto) + "\n", ruta_destino=destino, avisos=[])
+
+
+def _plan_servicio(lanzador, ruta):
     return Quitar(
         lanzador=lanzador, accion="papelera", ruta=ruta, texto="",
         explicacion=_("Servicio de la app: la copia con escala {ruta} irá a la papelera y volverá a "
                       "usarse el original.").format(ruta=anfitrion.mostrar(ruta)),
     )
+
+
+def preparar_quitar_servicio(lanzador):
+    """Plan para mandar a la papelera la copia del servicio, o None si no la hay."""
+    ruta = servicio_propio(lanzador)
+    return _plan_servicio(lanzador, ruta) if ruta else None
+
+
+# ---------------------------------------------------------------------------
+# Quitar todos los ajustes (v1.0, 01-01-2027)
+# ---------------------------------------------------------------------------
+
+def planes_quitar(lanzador, entradas=None):
+    """Todo lo que hay que deshacer en una app: (copia, [inicio automático], servicio o None).
+
+    No escribe nada. Lanza ValueError si falta una copia de seguridad.
+    """
+    entradas = lanzadores_de_inicio() if entradas is None else entradas
+    principal = preparar_quitar(lanzador)
+    # v0.4: las entradas de inicio automático con la escala de Resizer.
+    inicios = [preparar_quitar(e) for e in inicio_de(lanzador, entradas)
+               if e.escala_resizer and not es_inicio_propio(e)]
+    # v0.5: el arranque propio de Resizer.
+    propio = inicio_propio(entradas, lanzador)
+    if propio is not None:
+        inicios.append(preparar_quitar_propio(propio))
+    return principal, inicios, preparar_quitar_servicio(lanzador)
+
+
+def planes_quitar_todo():
+    """Planes de todas las apps ajustadas y de lo suelto que quede de Resizer.
+
+    Devuelve (lista de (nombre, [Quitar]), lista de (nombre, error)). Incluye las apps
+    ocultas del menú y los archivos de inicio y servicios cuya app ya no está.
+    """
+    entradas = lanzadores_de_inicio()
+    grupos, errores, vistas = [], [], set()
+
+    def anadir(nombre, planes):
+        planes = [q for q in planes if q is not None and q.ruta not in vistas]
+        vistas.update(q.ruta for q in planes)
+        if planes:
+            grupos.append((nombre, planes))
+
+    def intentar(nombre, preparar):
+        try:
+            anadir(nombre, preparar())
+        except ValueError as error:
+            errores.append((nombre, str(error)))
+
+    def de_app(lanzador):
+        principal, inicios, servicio = planes_quitar(lanzador, entradas)
+        return [principal] + inicios + [servicio]
+
+    fallidas = set()
+    for lanzador in buscar_lanzadores(incluir_ocultos=True):
+        if lanzador.origen == "usuario" and lanzador.escala_resizer:
+            antes = len(errores)
+            intentar(lanzador.nombre, lambda l=lanzador: de_app(l))
+            if len(errores) > antes:
+                fallidas.add(lanzador.nombre)
+    for entrada in entradas:
+        if entrada.escala_resizer and entrada.ruta not in vistas and entrada.nombre not in fallidas:
+            intentar(entrada.nombre, lambda e=entrada: [
+                preparar_quitar_propio(e) if es_inicio_propio(e) else preparar_quitar(e)])
+    try:
+        servicios = sorted(os.listdir(CARPETA_SERVICIOS))
+    except OSError:
+        servicios = []
+    for archivo in servicios:
+        ruta = os.path.join(CARPETA_SERVICIOS, archivo)
+        nombre = archivo[:-len(".service")]
+        if archivo.endswith(".service") and _valor_clave(_leer_servicio(ruta) or [], CLAVE_RESIZER):
+            suelto = Lanzador(id=nombre + ".desktop", ruta=ruta, origen="usuario", nombre=nombre, exec="")
+            anadir(nombre, [_plan_servicio(suelto, ruta)])
+    return grupos, errores

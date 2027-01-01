@@ -23,6 +23,8 @@ v0.6 (17-12-2026): método para Java (escala entera); marcas en la carpeta del
 v0.9 (28-12-2026): scripts de Python que cargan el programa de otra carpeta (AE-5
   Control), versión de GTK en los scripts de Python, XTerm, y apps con su propio
   ajuste de tamaño (Steam).
+v1.0 (01-01-2027): lanzadores que abren un script con su intérprete («python3 app.py»,
+  «sh -c "app"»), y versión de GTK en scripts de gjs y en Flatpak hechas con Python o gjs.
 
 Función que usará la ventana:
   - detectar(lanzador) -> Deteccion(tipo, metodo, motivo)
@@ -39,7 +41,8 @@ from dataclasses import dataclass
 import anfitrion
 import conocidas
 from traduccion import _  # noqa: E402  (v0.3)
-from lanzadores import destinos_de_script, ejecutable_de, es_flatpak_run, trozos_exec
+from lanzadores import (
+    _valor_clave, destinos_de_script, es_flatpak_run, programa_efectivo, trozos_exec)
 
 # Tipo detectado -> método de escala que usa Resizer.
 # Chromium y CEF aceptan la misma opción que Electron (--force-device-scale-factor).
@@ -218,10 +221,66 @@ RE_PY_GTK = re.compile(r"(gi\.repository|require_version\(\s*['\"]Gtk|^\s*(from|
 RE_JAVA = re.compile(r"(^|[\s/\"'])java\s+(-\S+\s+)*-jar\b|^\s*exec\s+\S*java\b", re.MULTILINE)
 
 
-RE_PY_VERSION = re.compile(r"require_version\(\s*['\"]Gtk['\"]\s*,\s*['\"]([234])\.0['\"]")
+# Formas de pedir una versión de GTK en Python y en gjs (v1.0). Adw es de GTK 4 y
+# Handy, de GTK 3.
+RE_VERSION_GTK = re.compile(
+    r"""require_version\(\s*['"]G[td]k['"]\s*,\s*['"]([234])\.0['"]"""
+    r"""|gi://G[td]k\?version=([234])\.0"""
+    r"""|\bversions(?:\.G[td]k|\[['"]G[td]k['"]\])\s*=\s*['"]([234])\.0['"]"""
+    r"""|['"]?\bG[td]k['"]?\s*:\s*['"]([234])\.0['"]""")
+RE_ADW = re.compile(r"""require_version\(\s*['"]Adw['"]|gi://Adw\b|^\s*from\s+gi\.repository\s+import\s[^\n]*\bAdw\b"""
+                    r"""|\bconst\s*\{[^}]*\bAdw\b[^}]*\}\s*=\s*imports\.gi""", re.MULTILINE)
+RE_HANDY = re.compile(r"""require_version\(\s*['"]Handy['"]|gi://Handy\b""")
 RE_PY_IMPORT = re.compile(r"^\s*(?:from|import)\s+([A-Za-z_]\w*)", re.MULTILINE)
 # os.path.join(algo, "..", "share", "programa"): carpetas que el script añade a sys.path.
 RE_PY_CARPETA = re.compile(r"os\.path\.join\(\s*\w+\s*((?:,\s*['\"][^'\"]+['\"]\s*)+)\)")
+
+
+# Rutas fijas entre comillas: las carpetas que Meson escribe en los scripts (pkgdatadir).
+RE_RUTA_FIJA = re.compile(r"""['"](/(?:app|usr|opt|home)/[^'"\n]+)['"]""")
+RE_ID_APP = re.compile(r"\b[A-Za-z][\w-]*(?:\.[A-Za-z_][\w-]*){2,}\b")
+
+
+def version_gtk_de_texto(texto):
+    """Versión de GTK que pide un script de Python o de gjs, o ''."""
+    m = RE_VERSION_GTK.search(texto)
+    if m:
+        return next(g for g in m.groups() if g)
+    if RE_ADW.search(texto):
+        return "4"
+    return "3" if RE_HANDY.search(texto) else ""
+
+
+def _ruta_de_app(ruta, raiz):
+    """Ruta por la que se lee; en una Flatpak, /app es la carpeta «files» de la app."""
+    if raiz and ruta.startswith("/app/"):
+        return os.path.join(raiz, ruta[5:])
+    return anfitrion.local(ruta)
+
+
+def version_gtk_de_gjs(texto, carpeta, raiz=""):
+    """Versión de GTK de un script de gjs: en él o en el .gresource con su código."""
+    version = version_gtk_de_texto(texto)
+    if version:
+        return version
+    carpetas = [_ruta_de_app(r, raiz) for r in RE_RUTA_FIJA.findall(texto)]
+    carpetas += [anfitrion.local(os.path.normpath(os.path.join(carpeta, "..", "share", i)))
+                 for i in sorted(set(RE_ID_APP.findall(texto)))]
+    archivos = []
+    for c in carpetas:
+        if c.endswith(".gresource"):
+            archivos.append(c)
+        elif os.path.isdir(c):
+            archivos += sorted(glob.glob(os.path.join(glob.escape(c), "*.gresource")))
+    for archivo in archivos[:10]:
+        try:
+            with open(archivo, "rb") as f:
+                version = version_gtk_de_texto(f.read(8 * 1024 * 1024).decode("utf-8", "replace"))
+        except OSError:
+            continue
+        if version:
+            return version
+    return ""
 
 
 def tipo_de_python(texto):
@@ -229,12 +288,11 @@ def tipo_de_python(texto):
     if "PyQt" in texto or "PySide" in texto:
         return _resultado("qt", _("script de Python con PyQt/PySide"))
     if RE_PY_GTK.search(texto):
-        version = RE_PY_VERSION.search(texto)
-        return _resultado("gtk", _("script de Python con GTK"), version.group(1) if version else "")
+        return _resultado("gtk", _("script de Python con GTK"), version_gtk_de_texto(texto))
     return None
 
 
-def tipo_de_paquete_python(texto, carpeta):
+def tipo_de_paquete_python(texto, carpeta, raiz=""):
     """Script corto que carga el programa de una carpeta suya (v0.9, por AE-5 Control).
 
     Solo se mira junto al script y en las carpetas que él mismo nombra, no en las
@@ -243,6 +301,10 @@ def tipo_de_paquete_python(texto, carpeta):
     bases = [carpeta]
     for partes in RE_PY_CARPETA.findall(texto):
         bases.append(os.path.normpath(os.path.join(carpeta, *re.findall(r"['\"]([^'\"]+)['\"]", partes))))
+    # v1.0: la carpeta fija que deja Meson (pkgdatadir = '/usr/share/programa').
+    for ruta in RE_RUTA_FIJA.findall(texto):
+        if ruta.count("/") >= 3 and not ruta.rstrip("/").endswith(("packages", "/locale")):
+            bases.append(_ruta_de_app(ruta, raiz))
     encontrado = None
     for modulo in RE_PY_IMPORT.findall(texto):
         if modulo in sys.stdlib_module_names or modulo == "gi":
@@ -269,21 +331,35 @@ def tipo_de_paquete_python(texto, carpeta):
     return encontrado
 
 
-def tipo_de_script(ruta, profundidad):
-    """Scripts: pistas en el texto, o el programa al que llaman con 'exec'."""
+# «python3 /ruta/app.py» dentro de un script, con o sin exec (v1.0).
+RE_ABRE_SCRIPT = re.compile(r"""^\s*(?:exec\s+)?(?:\S*/)?(python[0-9.]*|gjs)\s+(?:-[a-zA-Z]+\s+)*["']?(/[^\s"'$]+)""",
+                            re.MULTILINE)
+
+
+def tipo_de_script(ruta, profundidad, interprete="", raiz=""):
+    """Scripts: pistas en el texto, o el programa al que llaman con 'exec'.
+
+    interprete: con qué lo abre el lanzador (v1.0), por si el script no lo dice.
+    raiz: carpeta «files» si es de una app Flatpak (v1.0).
+    """
     try:
         with open(anfitrion.local(ruta), "rb") as f:
             inicio = f.read(65536)
     except OSError:
         return None
-    if not inicio.startswith(b"#!"):
+    if not inicio.startswith(b"#!") and not interprete:
         return None
     texto = inicio.decode("utf-8", "replace")
-    primera = texto.splitlines()[0]
+    primera = interprete or texto.splitlines()[0]
     if "gjs" in primera:
-        return _resultado("gtk", _("script de gjs (GNOME/GTK)"))  # versión: no se sabe
+        return _resultado("gtk", _("script de gjs (GNOME/GTK)"),
+                          version_gtk_de_gjs(texto, os.path.dirname(ruta), raiz))
     if "python" in primera:
-        d = tipo_de_python(texto) or tipo_de_paquete_python(texto, os.path.dirname(ruta))
+        d = tipo_de_python(texto)
+        if d is None or (d.tipo == "gtk" and not d.version):
+            # v1.0: también si se ve GTK pero no su versión.
+            otro = tipo_de_paquete_python(texto, os.path.dirname(ruta), raiz)
+            d = otro if otro and (d is None or otro.version) else d
         if d:
             return d
     if RE_JAVA.search(texto):
@@ -301,6 +377,12 @@ def tipo_de_script(ruta, profundidad):
                 if d.tipo != "desconocido":
                     d.motivo = _("el script llama a {programa}: {motivo}").format(programa=destino, motivo=d.motivo)
                     return d
+        for otro, destino in RE_ABRE_SCRIPT.findall(texto):
+            if os.path.isfile(anfitrion.local(destino)) and anfitrion.real(destino) != anfitrion.real(ruta):
+                d = tipo_de_script(anfitrion.real(destino), profundidad + 1, otro)
+                if d:
+                    d.motivo = _("el script llama a {programa}: {motivo}").format(programa=destino, motivo=d.motivo)
+                    return d
     return None
 
 
@@ -308,7 +390,7 @@ def tipo_de_script(ruta, profundidad):
 # Programas del sistema
 # ---------------------------------------------------------------------------
 
-def detectar_ejecutable(programa, profundidad=0):
+def detectar_ejecutable(programa, profundidad=0, interprete=""):
     """Tipo de un programa del sistema por su ruta o nombre."""
     ruta = programa if os.path.isabs(programa) else anfitrion.which(programa)
     if not ruta or not os.path.exists(anfitrion.local(ruta)):
@@ -338,7 +420,7 @@ def detectar_ejecutable(programa, profundidad=0):
             version = "4" if "GTK 4" in motivo else ("3" if "GTK 3" in motivo else "")
             return _resultado(tipo, f"{real}: {motivo}", version)
         return _desconocido(_("no reconozco {programa}").format(programa=real))
-    d = tipo_de_script(real, profundidad)
+    d = tipo_de_script(real, profundidad, interprete)
     if d:
         return d
     return _desconocido(_("no reconozco {programa}").format(programa=real))
@@ -408,7 +490,14 @@ def detectar_flatpak(app_id, orden):
             if es_elf(programa):
                 tipo, motivo = tipo_por_huellas(programa)
                 if tipo:
-                    return _resultado(tipo, _("la app Flatpak: {motivo}").format(motivo=motivo))
+                    version = "4" if "GTK 4" in motivo else ("3" if "GTK 3" in motivo else "")
+                    return _resultado(tipo, _("la app Flatpak: {motivo}").format(motivo=motivo), version)
+            else:
+                # v1.0: scripts de Python y de gjs, para saber la versión de GTK.
+                d = tipo_de_script(os.path.realpath(programa), 2, raiz=archivos)
+                if d and (d.tipo == "qt" or d.version):
+                    d.motivo = _("la app Flatpak: {motivo}").format(motivo=d.motivo)
+                    return d
     if runtime.startswith("org.kde."):
         return _resultado("qt", _("runtime {runtime}").format(runtime=runtime))
     if runtime.startswith("org.gnome."):
@@ -453,7 +542,8 @@ def detectar(lanzador):
     if not trozos:
         return _desconocido(_("el lanzador no tiene línea Exec"))
     # v0.6: primero, la lista propia de apps conocidas (ajustes probados).
-    conocida = conocidas.buscar(base.id, ejecutable_de(linea)[0])
+    programa, interprete = programa_efectivo(linea, _valor_clave(base.lineas, "Path"))
+    conocida = conocidas.buscar(base.id, programa)
     if conocida:
         d = _resultado(conocida["tipo"], _("app conocida: {nombre}").format(nombre=conocida["nombre"]),
                        conocida["version"])
@@ -463,9 +553,8 @@ def detectar(lanzador):
     if flatpak:
         orden = next((t[0].split("=", 1)[1] for t in trozos if t[0].startswith("--command=")), "")
         return detectar_flatpak(trozos[flatpak[1]][0], orden)
-    programa, _i = ejecutable_de(linea)
     if programa.startswith("/snap/bin/"):
         return detectar_snap(os.path.basename(programa).split(".")[0])
     if os.path.basename(programa) == "snap" and len(trozos) > 2 and trozos[1][0] == "run":
         return detectar_snap(trozos[2][0].split(".")[0])
-    return detectar_ejecutable(programa)
+    return detectar_ejecutable(programa, interprete=interprete)

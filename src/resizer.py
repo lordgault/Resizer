@@ -30,14 +30,14 @@ from deteccion import Deteccion, detectar  # noqa: E402
 from lanzadores import (  # noqa: E402
     CARPETA_RESPALDOS, buscar_lanzadores, escala_actual, formato_escala, generar_copia, guardar_copia,
     enviar_a_papelera, icono_de_appimage, lanzador_de_programa, lanzador_desde_archivo,
-    lanzador_para_programa, preparar_quitar, reescribir_sin_escala, restaurar_respaldo,
+    lanzador_para_programa, reescribir_sin_escala, restaurar_respaldo,
     generar_inicio, inicio_activo, inicio_de,
     es_inicio_propio, generar_inicio_propio, inicio_propio, lanzadores_de_inicio,
     preparar_quitar_propio, Quitar, reunir_respaldos, sin_modo_x11,
-    generar_servicio, preparar_quitar_servicio, servicio_propio,
+    generar_servicio, servicio_propio, estado_copia, metodo_puesto, planes_quitar, planes_quitar_todo,
 )
 
-VERSION = "0.9"
+VERSION = "1.0"
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
 # Tamaño de la ventana entre usos (petición del usuario, 11-12-2026).
@@ -269,6 +269,9 @@ class FilaApp(Adw.ActionRow):
         self.valor.set_visible(bool(self.lanzador.escala_resizer))
         if not self.lanzador.escala_resizer and escala_actual(self.lanzador.exec):
             partes.append(_("con ajuste hecho fuera de Resizer"))
+        # v1.0: la copia se ha quedado atrás (app desinstalada o actualizada).
+        if estado_copia(self.lanzador):
+            partes.append(_("revisar"))
         self.set_subtitle(" · ".join(partes))
 
 
@@ -424,14 +427,15 @@ class Ventana(Adw.ApplicationWindow):
         pendientes = list(self.lanzadores)
         threading.Thread(target=self._detectar_todas, args=(pendientes,), daemon=True).start()
 
-    def _volver_a_buscar(self, *_a):   # no «*_»: taparía _()
+    def _volver_a_buscar(self, boton=None):
         """Lee otra vez los lanzadores del equipo (botón de Inicio, v0.8)."""
         self.lista.remove_all()
         self.filas.clear()
         self.detecciones.clear()
         self._cargar_lista()
         self._ir_al_inicio()
-        self._toast(_("{n} apps encontradas").format(n=len(self.filas)))
+        if boton is not None:
+            self._toast(_("{n} apps encontradas").format(n=len(self.filas)))
 
     def _detectar_todas(self, lanzadores):
         vuelta = self.vuelta
@@ -566,6 +570,25 @@ class Ventana(Adw.ApplicationWindow):
         listo = len(self.detecciones) >= len(self.filas)
         con_metodo = sum(1 for i in self.filas if i in self.detecciones and self.detecciones[i].metodo)
         sin_metodo = len(self.filas) - con_metodo
+        # v1.0: copias que se han quedado atrás.
+        revisar = [(l, estado_copia(l)) for l in ajustadas]
+        revisar = [(l, estado) for l, estado in revisar if estado]
+        if revisar:
+            grupo = Adw.PreferencesGroup(title=_("Para revisar"), description=_(
+                "Estas apps han cambiado desde que las ajustaste."))
+            for lanzador, estado in revisar:
+                fila = Adw.ActionRow(use_markup=False)
+                fila.set_title(lanzador.nombre)
+                fila.set_subtitle(_("No encuentro la app: su lanzador no abre nada")
+                                  if estado == "falta" else
+                                  _("El lanzador original ha cambiado: hay que guardarla otra vez"))
+                fila.add_prefix(icono_de(lanzador))
+                abrir = Gtk.Button(label=_("Revisar"), valign=Gtk.Align.CENTER)
+                abrir.connect("clicked", self._abrir_ajuste, lanzador.id)
+                fila.add_suffix(abrir)
+                grupo.add(fila)
+            caja.append(grupo)
+
         caja.append(fichas([
             (_("Apps encontradas"), str(len(self.filas)), _("Con lanzador en el menú"), ""),
             (_("Con método automático"), str(con_metodo) if listo else "…",
@@ -578,8 +601,13 @@ class Ventana(Adw.ApplicationWindow):
         if ajustadas:
             grupo = Adw.PreferencesGroup(title=_("Apps ajustadas"), description=_(
                 "Ábrelas para cambiar la escala o quitar el ajuste."))
+            todos = Gtk.Button(label=_("Quitar todos…"), valign=Gtk.Align.CENTER,
+                               tooltip_text=_("Dejar todas las apps como estaban antes de usar Resizer"))
+            todos.connect("clicked", self._al_quitar_todo)
+            grupo.set_header_suffix(todos)
             for lanzador in ajustadas:
-                fila = Adw.ActionRow(use_markup=False, title=lanzador.nombre)
+                fila = Adw.ActionRow(use_markup=False)
+                fila.set_title(lanzador.nombre)
                 det = self.detecciones.get(lanzador.id)
                 fila.set_subtitle(nombre_tipo(det) if det else _("detectando…"))
                 fila.add_prefix(icono_de(lanzador))
@@ -752,7 +780,19 @@ class Ventana(Adw.ApplicationWindow):
         if escala_puesta:
             quitar = Gtk.Button(label=_("Quitar ajuste"))
             quitar.connect("clicked", self._al_quitar)
-            if lanzador.dbus or sin_modo_x11(lanzador.exec):
+            estado = estado_copia(lanzador)   # v1.0
+            if estado == "falta":
+                caja.append(cuadro_estado(
+                    "estado-aviso", "dialog-warning-symbolic", _("No encuentro esta app"),
+                    _("Puede estar desinstalada, movida o en un disco sin conectar. Si ya no la "
+                      "tienes, pulsa «Quitar ajuste» y su lanzador dejará de salir en el menú."), quitar))
+            elif estado == "cambiada":
+                caja.append(cuadro_estado(
+                    "estado-aviso", "dialog-warning-symbolic",
+                    _("Ajustada a {escala}, pero la app ha cambiado").format(escala=escala_puesta),
+                    _("Esta copia ya no coincide con el lanzador original, casi siempre porque la app "
+                      "se ha actualizado. Pulsa «Guardar» para ponerla al día."), quitar))
+            elif lanzador.dbus or sin_modo_x11(lanzador.exec):
                 caja.append(cuadro_estado(
                     "estado-aviso", "dialog-warning-symbolic",
                     _("Ajustada a {escala}, pero puede no aplicarse").format(escala=escala_puesta),
@@ -831,8 +871,10 @@ class Ventana(Adw.ApplicationWindow):
                 inicial = float(lanzador.escala_resizer)
             except ValueError:
                 pass
-        elif solo_enteras:
-            inicial = 2.0   # con 1,25 el botón «Guardar» saldría desactivado
+        elif solo_enteras or (det.tipo == "gtk" and not det.version):
+            # Con 1,25, el botón «Guardar» saldría desactivado o, si no se sabe la versión
+            # de GTK, la escala podría no hacer nada (v1.0).
+            inicial = 2.0
         self.escala = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,
                                                ESCALA_MINIMA, ESCALA_MAXIMA, PASO_ESCALA)
         self.escala.set_draw_value(False)
@@ -859,6 +901,10 @@ class Ventana(Adw.ApplicationWindow):
             _("A mano: {metodo}").format(metodo=NOMBRE_METODO[m]) for m in METODOS_MANUALES])
         self.metodo = fila_desplegable(title=_("Método"), model=opciones)
         self.metodo.set_subtitle(_("El automático sale del tipo detectado"))
+        # v1.0: si la copia se hizo con un método elegido a mano, se conserva.
+        puesto = metodo_puesto(lanzador.exec) if lanzador.escala_resizer else ""
+        if puesto != det.metodo and puesto in METODOS_MANUALES:
+            self.metodo.set_selected(METODOS_MANUALES.index(puesto) + 1)
         self.metodo.connect("notify::selected", lambda *_: self._recalcular())
         # v0.5: arranque propio de Resizer.
         self.arranque = Adw.SwitchRow(title=_("Abrir al iniciar sesión con esta escala"))
@@ -950,7 +996,8 @@ class Ventana(Adw.ApplicationWindow):
 
     @staticmethod
     def _fila_info(titulo, valor, explicacion=""):
-        fila = Adw.ActionRow(use_markup=False, title=titulo)
+        fila = Adw.ActionRow(use_markup=False)
+        fila.set_title(titulo)
         fila.set_subtitle(valor + (("\n" + explicacion) if explicacion else ""))
         fila.set_subtitle_selectable(True)
         fila.add_css_class("property")
@@ -1023,7 +1070,8 @@ class Ventana(Adw.ApplicationWindow):
         for aviso in avisos:
             self.caja_avisos.append(Gtk.Label(label=aviso, xalign=0, wrap=True, css_classes=["aviso"]))
         self.caja_avisos.set_visible(bool(avisos))
-        self.boton.set_sensitive(bool(p.texto))
+        # v1.0: si la app ya no está, no hay nada que guardar.
+        self.boton.set_sensitive(bool(p.texto) and estado_copia(self.actual) != "falta")
 
     def _bloque_codigo(self, titulo, linea, destino=""):
         """Una línea Exec= con su título y, si se va a guardar, dónde."""
@@ -1153,16 +1201,7 @@ class Ventana(Adw.ApplicationWindow):
 
     def _al_quitar(self, _boton):
         try:
-            plan = preparar_quitar(self.actual)
-            # v0.4: también las entradas de inicio automático con la escala de Resizer.
-            entradas = lanzadores_de_inicio()
-            planes_inicio = [preparar_quitar(e) for e in inicio_de(self.actual, entradas)
-                             if e.escala_resizer and not es_inicio_propio(e)]
-            # v0.5: el arranque propio de Resizer, a la papelera.
-            propio = inicio_propio(entradas, self.actual)
-            if propio is not None:
-                planes_inicio.append(preparar_quitar_propio(propio))
-            plan_servicio = preparar_quitar_servicio(self.actual)   # v0.9
+            plan, planes_inicio, plan_servicio = planes_quitar(self.actual)
         except ValueError as error:
             self._toast(str(error))
             return
@@ -1200,6 +1239,54 @@ class Ventana(Adw.ApplicationWindow):
             mensaje += ". " + _("También en el inicio automático")
         self._toast(mensaje + ". " + _("Si el menú no lo nota, cierra sesión y vuelve a entrar, o reinicia el equipo."))
         self._releer(plan.lanzador.id)
+
+    # ------------------------------------------------------------------
+    # Quitar todos los ajustes (v1.0)
+    # ------------------------------------------------------------------
+
+    def _al_quitar_todo(self, _boton):
+        grupos, errores = planes_quitar_todo()
+        creados = [nombre for nombre, planes in grupos if any(
+            l.strip() == "X-Resizer-Creado=true" for l in planes[0].lanzador.lineas)
+            and not es_inicio_propio(planes[0].lanzador) and planes[0].accion == "papelera"]
+        texto = _("Estas apps volverán a abrirse como antes de usar Resizer:\n{apps}").format(
+            apps=", ".join(nombre for nombre, _p in grupos)) if grupos else ""
+        partes = [texto] if texto else []
+        if grupos:
+            partes.append(_("Las copias de Resizer irán a la papelera y volverán los lanzadores que tenían "
+                            "copia de seguridad."))
+        if creados:
+            partes.append(_("Dejarán de salir en el menú, porque su lanzador lo creó Resizer: {apps}. Los "
+                            "programas no se tocan.").format(apps=", ".join(creados)))
+        if errores:
+            partes.append(_("No se pueden quitar: {apps}").format(
+                apps="; ".join(f"{nombre} ({error})" for nombre, error in errores)))
+        dialogo = Adw.AlertDialog(heading=_("¿Quitar todos los ajustes?"), body="\n\n".join(partes))
+        dialogo.add_response("cancelar", _("Cancelar"))
+        dialogo.set_default_response("cancelar")
+        dialogo.set_close_response("cancelar")
+        if grupos:
+            dialogo.add_response("quitar", _("Quitar todos"))
+            dialogo.set_response_appearance("quitar", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialogo.connect("response", lambda _d, r: r == "quitar" and self._quitar_todo(grupos))
+        dialogo.present(self)
+
+    def _quitar_todo(self, grupos):
+        hechas, fallos = 0, []
+        for nombre, planes in grupos:
+            try:
+                for plan in planes:
+                    self._ejecutar_quitar(plan)
+                hechas += 1
+            except (GLib.Error, OSError, ValueError) as error:
+                fallos.append(f"{nombre} ({error})")   # se sigue con las demás
+        self._volver_a_buscar()
+        if fallos:
+            self._toast(_("Ajustes quitados: {n}. No se ha podido con: {apps}").format(
+                n=hechas, apps="; ".join(fallos)))
+        else:
+            self._toast(_("Ajustes quitados: {n}. Si el menú no lo nota, cierra sesión y vuelve a "
+                          "entrar, o reinicia el equipo.").format(n=hechas))
 
     @staticmethod
     def _ejecutar_quitar(plan):
@@ -1244,7 +1331,7 @@ class Ventana(Adw.ApplicationWindow):
         self._mostrar(nuevo)
 
     def _toast(self, texto):
-        self.avisos_toast.add_toast(Adw.Toast(title=texto, timeout=6))
+        self.avisos_toast.add_toast(Adw.Toast(title=texto, timeout=6, use_markup=False))
 
 
 class Resizer(Adw.Application):

@@ -13,308 +13,317 @@ msgstr ""
 msgid "Steam no hace caso a la escala de su lanzador. Cámbiala dentro de Steam: en sus ajustes, apartado Accesibilidad."
 msgstr "Steam ignore l’échelle de son lanceur. Changez-la dans Steam : dans ses paramètres, section Accessibilité."
 
-#: deteccion.py:145
+#: deteccion.py:148
 msgid "Qt incluido dentro del programa"
 msgstr "Qt intégré au programme"
 
-#: deteccion.py:146
+#: deteccion.py:149
 msgid "carga GTK 4 al arrancar"
 msgstr "charge GTK 4 au démarrage"
 
-#: deteccion.py:147
+#: deteccion.py:150
 msgid "carga GTK 3 al arrancar"
 msgstr "charge GTK 3 au démarrage"
 
-#: deteccion.py:196
+#: deteccion.py:199
 msgid "LibreOffice con su módulo de GTK 3"
 msgstr "LibreOffice avec son module GTK 3"
 
-#: deteccion.py:198
+#: deteccion.py:201
 msgid "LibreOffice con su módulo de GTK 4"
 msgstr "LibreOffice avec son module GTK 4"
 
-#: deteccion.py:200
+#: deteccion.py:203
 msgid "LibreOffice con su módulo de Qt"
 msgstr "LibreOffice avec son module Qt"
 
-#: deteccion.py:203
+#: deteccion.py:206
 msgid "navegador de Mozilla (GTK 3)"
 msgstr "navigateur Mozilla (GTK 3)"
 
-#: deteccion.py:207
+#: deteccion.py:210
 msgid "trae las carpetas qml y plugins de Qt"
 msgstr "contient les dossiers qml et plugins de Qt"
 
-#: deteccion.py:230
+#: deteccion.py:289
 msgid "script de Python con PyQt/PySide"
 msgstr "script Python avec PyQt/PySide"
 
-#: deteccion.py:233
+#: deteccion.py:291
 msgid "script de Python con GTK"
 msgstr "script Python avec GTK"
 
-#: deteccion.py:284
+#: deteccion.py:355
 msgid "script de gjs (GNOME/GTK)"
 msgstr "script gjs (GNOME/GTK)"
 
-#: deteccion.py:290
+#: deteccion.py:366
 msgid "script que lanza java"
 msgstr "script qui lance java"
 
-#: deteccion.py:302
+#: deteccion.py:378 deteccion.py:384
 #, python-brace-format
 msgid "el script llama a {programa}: {motivo}"
 msgstr "le script appelle {programa} : {motivo}"
 
-#: deteccion.py:315
+#: deteccion.py:397
 #, python-brace-format
 msgid "no encuentro el programa «{programa}»"
 msgstr "programme « {programa} » introuvable"
 
-#: deteccion.py:319
+#: deteccion.py:401
 msgid "se lanza con java"
 msgstr "se lance avec java"
 
-#: deteccion.py:321
+#: deteccion.py:403
 msgid "se lanza con electron"
 msgstr "se lance avec electron"
 
-#: deteccion.py:324
+#: deteccion.py:406
 #, python-brace-format
 msgid "junto a {programa} hay archivos de Electron"
 msgstr "fichiers Electron à côté de {programa}"
 
-#: deteccion.py:327
+#: deteccion.py:409
 #, python-brace-format
 msgid "junto a {programa}: {motivo}"
 msgstr "à côté de {programa} : {motivo}"
 
-#: deteccion.py:331
+#: deteccion.py:413
 #, python-brace-format
 msgid "{programa} usa bibliotecas de {toolkit}"
 msgstr "{programa} utilise les bibliothèques {toolkit}"
 
-#: deteccion.py:334
+#: deteccion.py:416
 #, python-brace-format
 msgid "junto a {programa} hay archivos de Chromium"
 msgstr "fichiers Chromium à côté de {programa}"
 
-#: deteccion.py:344 deteccion.py:340
+#: deteccion.py:426 deteccion.py:422
 #, python-brace-format
 msgid "no reconozco {programa}"
 msgstr "{programa} non reconnu"
 
-#: deteccion.py:363
+#: deteccion.py:445
 msgid "trae resources/app.asar (Electron)"
 msgstr "contient resources/app.asar (Electron)"
 
-#: deteccion.py:365
+#: deteccion.py:447
 msgid "trae libcef.so (CEF, Chromium)"
 msgstr "contient libcef.so (CEF, Chromium)"
 
-#: deteccion.py:367
+#: deteccion.py:449
 msgid "trae bibliotecas Qt"
 msgstr "contient des bibliothèques Qt"
 
-#: deteccion.py:369
+#: deteccion.py:451
 msgid "trae archivos de Chromium"
 msgstr "contient des fichiers Chromium"
 
-#: deteccion.py:388
+#: deteccion.py:470
 #, python-brace-format
 msgid "no encuentro la instalación de {app}"
 msgstr "installation de {app} introuvable"
 
-#: deteccion.py:392
+#: deteccion.py:474
 #, python-brace-format
 msgid "la app Flatpak {motivo}"
 msgstr "l'app Flatpak {motivo}"
 
-#: deteccion.py:406
+#: deteccion.py:488
 #, python-brace-format
 msgid "la app Flatpak usa bibliotecas de {toolkit}"
 msgstr "l'app Flatpak utilise les bibliothèques {toolkit}"
 
-#: deteccion.py:411
+#: deteccion.py:499 deteccion.py:494
 #, python-brace-format
 msgid "la app Flatpak: {motivo}"
 msgstr "l'app Flatpak : {motivo}"
 
-#: deteccion.py:416 deteccion.py:413 deteccion.py:415
+#: deteccion.py:505 deteccion.py:502 deteccion.py:504
 #, python-brace-format
 msgid "runtime {runtime}"
 msgstr "runtime {runtime}"
 
-#: deteccion.py:416
+#: deteccion.py:505
 msgid "desconocido"
 msgstr "inconnu"
 
-#: deteccion.py:426
+#: deteccion.py:515
 #, python-brace-format
 msgid "no encuentro /snap/{snap}"
 msgstr "/snap/{snap} introuvable"
 
-#: deteccion.py:429
+#: deteccion.py:518
 #, python-brace-format
 msgid "el snap {motivo}"
 msgstr "le snap {motivo}"
 
-#: deteccion.py:436
+#: deteccion.py:525
 msgid "snap.yaml menciona KDE/Qt"
 msgstr "snap.yaml mentionne KDE/Qt"
 
-#: deteccion.py:438
+#: deteccion.py:527
 msgid "snap.yaml menciona GNOME/GTK"
 msgstr "snap.yaml mentionne GNOME/GTK"
 
-#: deteccion.py:439
+#: deteccion.py:528
 msgid "no reconozco el contenido del snap"
 msgstr "contenu du snap non reconnu"
 
-#: deteccion.py:450
+#: deteccion.py:539
 msgid "se abre dentro de una terminal"
 msgstr "s'ouvre dans un terminal"
 
-#: deteccion.py:454
+#: deteccion.py:543
 msgid "el lanzador no tiene línea Exec"
 msgstr "le lanceur n'a pas de ligne Exec"
 
-#: deteccion.py:458
+#: deteccion.py:548
 #, python-brace-format
 msgid "app conocida: {nombre}"
 msgstr "application connue : {nombre}"
 
-#: lanzadores.py:456
+#: lanzadores.py:592
 #, python-brace-format
 msgid "GTK 4 no admite escalas con decimales por app: solo 1 o 2 (GDK_SCALE). No se puede aplicar {escala}. Para estas apps queda el ajuste de tamaño del texto de GNOME, que afecta a todas."
 msgstr "GTK 4 n'accepte pas d'échelles décimales par app : seulement 1 ou 2 (GDK_SCALE). Impossible d'appliquer {escala}. Pour ces apps, il reste le réglage de taille du texte de GNOME, qui les affecte toutes."
 
-#: lanzadores.py:459 lanzadores.py:464 lanzadores.py:469 resizer.py:100
+#: lanzadores.py:595 lanzadores.py:600 lanzadores.py:605 resizer.py:100
 msgctxt "separador decimal"
 msgid ","
 msgstr ","
 
-#: lanzadores.py:462
+#: lanzadores.py:598
 #, python-brace-format
 msgid "Esta app solo cambia de tamaño en modo X11 y con escalas enteras: 1 o 2. No se puede aplicar {escala}."
 msgstr "Cette application ne change de taille qu'en mode X11 et avec des échelles entières : 1 ou 2. Impossible d'appliquer {escala}."
 
-#: lanzadores.py:467
+#: lanzadores.py:603
 #, python-brace-format
 msgid "Las apps de Java solo admiten escalas enteras: 1 o 2. No se puede aplicar {escala}."
 msgstr "Les applications Java n'acceptent que des échelles entières : 1 ou 2. Impossible d'appliquer {escala}."
 
-#: lanzadores.py:472
+#: lanzadores.py:608
 msgid "Versión de GTK desconocida. Se usaría GDK_DPI_SCALE, que solo agranda el texto y no funciona en GTK 4."
 msgstr "Version de GTK inconnue. GDK_DPI_SCALE serait utilisé : il n'agrandit que le texte et ne fonctionne pas avec GTK 4."
 
-#: lanzadores.py:477 resizer.py:774
+#: lanzadores.py:613 resizer.py:814
 msgid "Se abre dentro de una terminal: su tamaño depende de la terminal."
 msgstr "S'ouvre dans un terminal : sa taille dépend du terminal."
 
-#: lanzadores.py:479
+#: lanzadores.py:615
 msgid "Sin método automático para este tipo de app: elige el método a mano."
 msgstr "Pas de méthode automatique pour ce type d'app : choisissez la méthode manuellement."
 
-#: lanzadores.py:485
+#: lanzadores.py:620
+msgid "No sé en qué sitio de esta línea Exec poner la opción de escala. Prueba con otro método."
+msgstr "Resizer ne sait pas où placer l’option d’échelle dans cette ligne Exec. Essayez une autre méthode."
+
+#: lanzadores.py:624
 msgid "GTK 3 con decimales: GDK_DPI_SCALE solo agranda el texto, no los iconos ni los márgenes."
 msgstr "GTK 3 avec décimales : GDK_DPI_SCALE n'agrandit que le texte, pas les icônes ni les marges."
 
-#: lanzadores.py:488
+#: lanzadores.py:627
 msgid "En XTerm crecen la letra y la ventana, no los menús."
 msgstr "Dans XTerm, le texte et la fenêtre s’agrandissent, mais pas les menus."
 
-#: lanzadores.py:490
+#: lanzadores.py:629
 msgid "La app se abrirá en modo X11 (GDK_BACKEND=x11), porque en Wayland no hace caso a la escala."
 msgstr "L'application s'ouvrira en mode X11 (GDK_BACKEND=x11), car sous Wayland elle ignore l'échelle."
 
-#: lanzadores.py:493
+#: lanzadores.py:632
 msgid "GNOME puede abrir esta app sin leer la línea Exec (DBusActivatable=true). En la copia se desactiva para que la escala se aplique."
 msgstr "GNOME peut ouvrir cette app sans lire la ligne Exec (DBusActivatable=true). C’est désactivé dans la copie pour que l’échelle s’applique."
 
-#: lanzadores.py:496
+#: lanzadores.py:635
 msgid "App snap con GTK: no está comprobado que la variable llegue a la app (con Qt sí: probado con VLC)."
 msgstr "App snap avec GTK : il n'est pas vérifié que la variable atteigne l'app (avec Qt, oui : testé avec VLC)."
 
-#: lanzadores.py:622
+#: lanzadores.py:772
 msgid "No hay nada que guardar para este lanzador."
 msgstr "Il n'y a rien à enregistrer pour ce lanceur."
 
-#: lanzadores.py:648
+#: lanzadores.py:798
 msgid "la copia de seguridad no coincide con el original; no se guarda nada"
 msgstr "la sauvegarde ne correspond pas à l'original ; rien n'est enregistré"
 
-#: lanzadores.py:681
+#: lanzadores.py:907
 msgid "Solo se puede quitar el ajuste de copias hechas por Resizer."
 msgstr "On ne peut retirer le réglage que des copies faites par Resizer."
 
-#: lanzadores.py:686
+#: lanzadores.py:912
 #, python-brace-format
 msgid "No encuentro la copia de seguridad {ruta}: no se quita nada para no perder el lanzador."
 msgstr "Sauvegarde {ruta} introuvable : rien n'est retiré, pour ne pas perdre le lanceur."
 
-#: lanzadores.py:692
+#: lanzadores.py:918
 #, python-brace-format
 msgid "La copia de Resizer {ruta} irá a la papelera y en su sitio volverá el lanzador que había antes, tal como estaba (desde la copia de seguridad {respaldo}, que se conserva)."
 msgstr "La copie de Resizer {ruta} ira à la corbeille et le lanceur précédent reviendra à sa place, tel qu'il était (depuis la sauvegarde {respaldo}, qui est conservée)."
 
-#: lanzadores.py:701
+#: lanzadores.py:927
 #, python-brace-format
 msgid "Este lanzador lo creó Resizer: {ruta} irá a la papelera y la app dejará de salir en el menú. El programa no se toca."
 msgstr "Ce lanceur a été créé par Resizer : {ruta} ira à la corbeille et l'app n'apparaîtra plus dans le menu. Le programme n'est pas modifié."
 
-#: lanzadores.py:708
+#: lanzadores.py:934
 #, python-brace-format
 msgid "La copia {ruta} irá a la papelera. Volverá a mandar el lanzador original ({original}), tal como esté."
 msgstr "La copie {ruta} ira à la corbeille. Le lanceur d'origine ({original}) reprendra la main, tel qu'il est."
 
-#: lanzadores.py:725
+#: lanzadores.py:942
+#, python-brace-format
+msgid "No encuentro la app, así que su lanzador ya no abre nada: la copia {ruta} irá a la papelera y dejará de salir en el menú."
+msgstr "L’application est introuvable, son lanceur n’ouvre donc plus rien : la copie {ruta} ira à la corbeille et n’apparaîtra plus dans le menu."
+
+#: lanzadores.py:960
 #, python-brace-format
 msgid "{ruta} es el único lanzador de esta app: si se quitara, la app desaparecería del menú. Se reescribe sin la escala y sin la marca de Resizer."
 msgstr "{ruta} est le seul lanceur de cette app : le retirer la ferait disparaître du menu. Il est réécrit sans l'échelle et sans la marque de Resizer."
 
-#: lanzadores.py:738
+#: lanzadores.py:973
 msgid "Este lanzador no tiene copia de seguridad."
 msgstr "Ce lanceur n'a pas de sauvegarde."
 
-#: lanzadores.py:748
+#: lanzadores.py:983
 msgid "Este lanzador no se reescribe: su copia va a la papelera."
 msgstr "Ce lanceur n'est pas réécrit : sa copie va à la corbeille."
 
-#: lanzadores.py:769
+#: lanzadores.py:1004
 msgid "Ese archivo no es un lanzador de aplicación (.desktop con Exec=)."
 msgstr "Ce fichier n'est pas un lanceur d'application (.desktop avec Exec=)."
 
-#: lanzadores.py:803
+#: lanzadores.py:1038
 msgid "No encuentro ese archivo."
 msgstr "Fichier introuvable."
 
-#: lanzadores.py:805
+#: lanzadores.py:1040
 msgid "Ese archivo no tiene permiso de ejecución. Si es una AppImage, dale permiso en sus Propiedades («Ejecutar como un programa») y vuelve a añadirla."
 msgstr "Ce fichier n'a pas le droit d'exécution. Si c'est une AppImage, autorisez-la dans ses Propriétés (« Exécutable comme un programme ») et ajoutez-la de nouveau."
 
-#: lanzadores.py:818
+#: lanzadores.py:1053
 msgid "Lanzador creado por Resizer"
 msgstr "Lanceur créé par Resizer"
 
-#: lanzadores.py:875
+#: lanzadores.py:1110
 msgid "No hay un nombre libre en la papelera."
 msgstr "Aucun nom libre dans la corbeille."
 
-#: lanzadores.py:1154
+#: lanzadores.py:1391
 msgid "Arranque con escala creado por Resizer"
 msgstr "Démarrage avec échelle créé par Resizer"
 
-#: lanzadores.py:1166
+#: lanzadores.py:1403
 msgid "Ese archivo de inicio no lo creó Resizer."
 msgstr "Ce fichier de démarrage n’a pas été créé par Resizer."
 
-#: lanzadores.py:1169
+#: lanzadores.py:1406
 #, python-brace-format
 msgid "El arranque con escala que creó Resizer ({ruta}) irá a la papelera: la app ya no se abrirá sola al iniciar sesión desde Resizer."
 msgstr "Le démarrage avec échelle créé par Resizer ({ruta}) ira à la corbeille : Resizer n’ouvrira plus l’application à l’ouverture de session."
 
-#: lanzadores.py:1257
+#: lanzadores.py:1499
 #, python-brace-format
 msgid "Servicio de la app: la copia con escala {ruta} irá a la papelera y volverá a usarse el original."
 msgstr "Service de l’application : la copie avec échelle {ruta} ira à la corbeille et l’original sera de nouveau utilisé."
@@ -347,7 +356,7 @@ msgstr "nouveau"
 msgid "externo"
 msgstr "externe"
 
-#: resizer.py:267 resizer.py:726 resizer.py:584
+#: resizer.py:267 resizer.py:754 resizer.py:612
 msgid "detectando…"
 msgstr "détection…"
 
@@ -355,508 +364,557 @@ msgstr "détection…"
 msgid "con ajuste hecho fuera de Resizer"
 msgstr "réglage fait hors de Resizer"
 
-#: resizer.py:298
+#: resizer.py:274
+msgid "revisar"
+msgstr "à vérifier"
+
+#: resizer.py:301
 msgid "Buscar app"
 msgstr "Rechercher une app"
 
-#: resizer.py:310
+#: resizer.py:313
 msgid "Volver al inicio de Resizer"
 msgstr "Revenir à l'accueil de Resizer"
 
-#: resizer.py:344
+#: resizer.py:347
 msgid "Agranda las apps una a una"
 msgstr "Agrandir les apps une par une"
 
-#: resizer.py:347
+#: resizer.py:350
 msgid "Buscar un lanzador .desktop, un programa o una AppImage que no esté en la lista"
 msgstr "Chercher un lanceur .desktop, un programme ou une AppImage absent de la liste"
 
-#: resizer.py:352
+#: resizer.py:355
 msgid "Acerca de Resizer"
 msgstr "À propos de Resizer"
 
-#: resizer.py:354
+#: resizer.py:357
 msgid "Menú"
 msgstr "Menu"
 
-#: resizer.py:434
+#: resizer.py:438
 #, python-brace-format
 msgid "{n} apps encontradas"
 msgstr "{n} apps trouvées"
 
-#: resizer.py:450
+#: resizer.py:454
 #, python-brace-format
 msgid "Error al detectar: {error}"
 msgstr "Erreur de détection : {error}"
 
-#: resizer.py:477
+#: resizer.py:481
 msgid "AJUSTADAS"
 msgstr "AJUSTÉES"
 
-#: resizer.py:477
+#: resizer.py:481
 msgid "SIN AJUSTAR"
 msgstr "NON AJUSTÉES"
 
-#: resizer.py:506 resizer.py:368 resizer.py:551 resizer.py:308
+#: resizer.py:510 resizer.py:371 resizer.py:555 resizer.py:311
 msgid "Inicio"
 msgstr "Accueil"
 
-#: resizer.py:525
+#: resizer.py:529
 #, python-brace-format
 msgid "Resizer {version} · {formato} · {n} apps · ajustadas: {ajustadas}"
 msgstr "Resizer {version} · {formato} · {n} apps · ajustées : {ajustadas}"
 
-#: resizer.py:546
+#: resizer.py:550
 #, python-brace-format
 msgid "{n} apps"
 msgstr "{n} apps"
 
-#: resizer.py:547
+#: resizer.py:551
 msgid "Ninguna ajustada"
 msgstr "Aucune ajustée"
 
-#: resizer.py:547
+#: resizer.py:551
 #, python-brace-format
 msgid "✓ Ajustadas: {n}"
 msgstr "✓ Ajustées : {n}"
 
-#: resizer.py:552
+#: resizer.py:556
 msgid "Tus apps ajustadas y lo que Resizer ha encontrado en el equipo."
 msgstr "Vos apps ajustées et ce que Resizer a trouvé sur l’ordinateur."
 
-#: resizer.py:554
+#: resizer.py:558
 msgid "Volver a buscar"
 msgstr "Rechercher à nouveau"
 
-#: resizer.py:555
+#: resizer.py:559
 msgid "Leer otra vez los lanzadores del equipo"
 msgstr "Relire les lanceurs de l’ordinateur"
 
-#: resizer.py:558
+#: resizer.py:562
 msgid "Todavía no has ajustado ninguna app"
 msgstr "Vous n’avez encore ajusté aucune app"
 
-#: resizer.py:560
+#: resizer.py:564
 msgid "1 app con la escala cambiada"
 msgstr "1 app avec l’échelle modifiée"
 
-#: resizer.py:562
+#: resizer.py:566
 #, python-brace-format
 msgid "{n} apps con la escala cambiada"
 msgstr "{n} apps avec l’échelle modifiée"
 
-#: resizer.py:564
+#: resizer.py:568
 msgid "Elige una app en la lista para cambiar su tamaño."
 msgstr "Choisissez une app dans la liste pour changer sa taille."
 
-#: resizer.py:570
+#: resizer.py:577
+msgid "Para revisar"
+msgstr "À vérifier"
+
+#: resizer.py:577
+msgid "Estas apps han cambiado desde que las ajustaste."
+msgstr "Ces applications ont changé depuis que vous les avez ajustées."
+
+#: resizer.py:582
+msgid "No encuentro la app: su lanzador no abre nada"
+msgstr "Application introuvable : son lanceur n’ouvre rien"
+
+#: resizer.py:584
+msgid "El lanzador original ha cambiado: hay que guardarla otra vez"
+msgstr "Le lanceur d’origine a changé : il faut l’enregistrer à nouveau"
+
+#: resizer.py:586
+msgid "Revisar"
+msgstr "Vérifier"
+
+#: resizer.py:593
 msgid "Apps encontradas"
 msgstr "Apps trouvées"
 
-#: resizer.py:570
+#: resizer.py:593
 msgid "Con lanzador en el menú"
 msgstr "Avec un lanceur dans le menu"
 
-#: resizer.py:571
+#: resizer.py:594
 msgid "Con método automático"
 msgstr "Avec méthode automatique"
 
-#: resizer.py:573
+#: resizer.py:596
 msgid "Ajustadas"
 msgstr "Ajustées"
 
-#: resizer.py:573
+#: resizer.py:596
 msgid "Con copia de Resizer"
 msgstr "Avec une copie de Resizer"
 
-#: resizer.py:574
+#: resizer.py:597
 msgid "Sin método"
 msgstr "Sans méthode"
 
-#: resizer.py:574
+#: resizer.py:597
 msgid "Solo a mano"
 msgstr "À la main seulement"
 
-#: resizer.py:579
+#: resizer.py:602
 msgid "Apps ajustadas"
 msgstr "Apps ajustées"
 
-#: resizer.py:579
+#: resizer.py:602
 msgid "Ábrelas para cambiar la escala o quitar el ajuste."
 msgstr "Ouvrez-les pour changer l’échelle ou retirer le réglage."
 
-#: resizer.py:587
+#: resizer.py:604
+msgid "Quitar todos…"
+msgstr "Tout retirer…"
+
+#: resizer.py:605
+msgid "Dejar todas las apps como estaban antes de usar Resizer"
+msgstr "Remettre toutes les applications comme avant l’utilisation de Resizer"
+
+#: resizer.py:615
 msgid "Abrir ajuste"
 msgstr "Ouvrir le réglage"
 
-#: resizer.py:593
+#: resizer.py:621
 msgid "¿Falta una app?"
 msgstr "Il manque une app ?"
 
-#: resizer.py:594
+#: resizer.py:622
 msgid "Añadir un lanzador, un programa o una AppImage"
 msgstr "Ajouter un lanceur, un programme ou une AppImage"
 
-#: resizer.py:595
+#: resizer.py:623
 msgid "Si no tiene lanzador, Resizer le crea uno en tu menú"
 msgstr "S’il n’a pas de lanceur, Resizer en crée un dans votre menu"
 
-#: resizer.py:596 resizer.py:346
+#: resizer.py:624 resizer.py:349
 msgid "Añadir…"
 msgstr "Ajouter…"
 
-#: resizer.py:621
+#: resizer.py:649
 msgid "Añadir un lanzador, programa o AppImage"
 msgstr "Ajouter un lanceur, un programme ou une AppImage"
 
-#: resizer.py:632
+#: resizer.py:660
 msgid "No se puede usar ese archivo (no tiene ruta local)."
 msgstr "Impossible d'utiliser ce fichier (il n'a pas de chemin local)."
 
-#: resizer.py:640
+#: resizer.py:668
 msgid "Flatpak no me deja ver la ruta real de ese archivo; no se puede añadir."
 msgstr "Flatpak ne me laisse pas voir le chemin réel de ce fichier ; impossible de l'ajouter."
 
-#: resizer.py:653
+#: resizer.py:681
 #, python-brace-format
 msgid "«{nombre}» ya tiene lanzador: ajústalo desde aquí."
 msgstr "« {nombre} » a déjà un lanceur : réglez-le ici."
 
-#: resizer.py:727
+#: resizer.py:755
 msgid "Detectando el tipo de app…"
 msgstr "Détection du type d'app…"
 
-#: resizer.py:728
+#: resizer.py:756
 msgid "Puede tardar unos segundos en apps grandes."
 msgstr "Cela peut prendre quelques secondes pour les grosses apps."
 
-#: resizer.py:732
+#: resizer.py:760
 msgid "✓ Ajustada"
 msgstr "✓ Ajustée"
 
-#: resizer.py:732 resizer.py:778
+#: resizer.py:760 resizer.py:818
 msgid "Sin ajustar"
 msgstr "Non ajustée"
 
-#: resizer.py:758
+#: resizer.py:786
+msgid "No encuentro esta app"
+msgstr "Application introuvable"
+
+#: resizer.py:787
+msgid "Puede estar desinstalada, movida o en un disco sin conectar. Si ya no la tienes, pulsa «Quitar ajuste» y su lanzador dejará de salir en el menú."
+msgstr "Elle est peut-être désinstallée, déplacée ou sur un disque non connecté. Si vous ne l’avez plus, cliquez sur « Retirer le réglage » et son lanceur n’apparaîtra plus dans le menu."
+
+#: resizer.py:792
+#, python-brace-format
+msgid "Ajustada a {escala}, pero la app ha cambiado"
+msgstr "Ajustée à {escala}, mais l’application a changé"
+
+#: resizer.py:793
+msgid "Esta copia ya no coincide con el lanzador original, casi siempre porque la app se ha actualizado. Pulsa «Guardar» para ponerla al día."
+msgstr "Cette copie ne correspond plus au lanceur d’origine, le plus souvent parce que l’application a été mise à jour. Cliquez sur « Enregistrer » pour l’actualiser."
+
+#: resizer.py:798
 #, python-brace-format
 msgid "Ajustada a {escala}, pero puede no aplicarse"
 msgstr "Ajustée à {escala}, mais l’échelle peut ne pas s’appliquer"
 
-#: resizer.py:759
+#: resizer.py:799
 msgid "Esta copia es de una versión anterior de Resizer. Pulsa «Guardar» para rehacerla y que la escala se aplique."
 msgstr "Cette copie vient d’une version antérieure de Resizer. Appuyez sur « Enregistrer » pour la refaire, afin que l’échelle soit appliquée."
 
-#: resizer.py:763
+#: resizer.py:803
 #, python-brace-format
 msgid "Ajustada a {escala}"
 msgstr "Ajustée à {escala}"
 
-#: resizer.py:764
+#: resizer.py:804
 msgid "Si ya estaba abierta, ciérrala del todo. Si al abrirla desde el menú no cambia, cierra sesión y vuelve a entrar."
 msgstr "Si elle était déjà ouverte, fermez-la complètement. Si rien ne change en l’ouvrant depuis le menu, fermez la session et reconnectez-vous."
 
-#: resizer.py:767
+#: resizer.py:807
 msgid "Ajuste hecho fuera de Resizer"
 msgstr "Réglage fait hors de Resizer"
 
-#: resizer.py:769
+#: resizer.py:809
 msgid "El tamaño se cambia dentro de la app"
 msgstr "La taille se change dans l’application"
 
-#: resizer.py:773
+#: resizer.py:813
 msgid "Sin método automático"
 msgstr "Pas de méthode automatique"
 
-#: resizer.py:776
+#: resizer.py:816
 msgid "Resizer no reconoce con qué está hecha. Puedes elegir el método a mano y probar."
 msgstr "Resizer ne reconnaît pas avec quoi elle est faite. Vous pouvez choisir la méthode à la main et essayer."
 
-#: resizer.py:779
+#: resizer.py:819
 msgid "Se abre con su tamaño normal."
 msgstr "Elle s’ouvre à sa taille normale."
 
-#: resizer.py:784
+#: resizer.py:824
 msgid "En los ajustes de la app"
 msgstr "Dans les paramètres de l’application"
 
-#: resizer.py:786
+#: resizer.py:826
 msgid "Elige uno a mano"
 msgstr "Choisissez-en une à la main"
 
-#: resizer.py:788
+#: resizer.py:828
 msgid "Solo 1 o 2"
 msgstr "Seulement 1 ou 2"
 
-#: resizer.py:790
+#: resizer.py:830
 msgid "Con decimales, solo el texto"
 msgstr "Avec décimales, texte seulement"
 
-#: resizer.py:792
+#: resizer.py:832
 msgid "Admite decimales"
 msgstr "Accepte les décimales"
 
-#: resizer.py:795 resizer.py:798
+#: resizer.py:835 resizer.py:838
 #, python-brace-format
 msgid "Con escala {escala}"
 msgstr "Avec l’échelle {escala}"
 
-#: resizer.py:796
+#: resizer.py:836
 msgid "Arranque de Resizer"
 msgstr "Démarrage de Resizer"
 
-#: resizer.py:799
+#: resizer.py:839
 msgid "Arranque de la app"
 msgstr "Démarrage de l’app"
 
-#: resizer.py:801
+#: resizer.py:841
 msgid "Sin escala"
 msgstr "Sans échelle"
 
-#: resizer.py:801
+#: resizer.py:841
 msgid "Arranca sola"
 msgstr "Démarre toute seule"
 
-#: resizer.py:803
+#: resizer.py:843
 msgid "No arranca sola"
 msgstr "Ne démarre pas seule"
 
-#: resizer.py:803
+#: resizer.py:843
 msgid "Sin arranque automático"
 msgstr "Pas de démarrage automatique"
 
-#: resizer.py:805
+#: resizer.py:845
 msgid "Nuevo"
 msgstr "Nouveau"
 
-#: resizer.py:805
+#: resizer.py:845
 msgid "Resizer lo creará al guardar"
 msgstr "Resizer le créera à l’enregistrement"
 
-#: resizer.py:807
+#: resizer.py:847
 msgid "Copia de Resizer"
 msgstr "Copie de Resizer"
 
-#: resizer.py:808
+#: resizer.py:848
 msgid "El original no se toca"
 msgstr "L’original n’est pas modifié"
 
-#: resizer.py:808
+#: resizer.py:848
 msgid "El único de esta app"
 msgstr "Le seul de cette app"
 
-#: resizer.py:810
+#: resizer.py:850
 msgid "Se guardará una copia"
 msgstr "Une copie sera enregistrée"
 
-#: resizer.py:811
+#: resizer.py:851
 msgid "Con copia de seguridad al guardar"
 msgstr "Sauvegarde à l’enregistrement"
 
-#: resizer.py:814
+#: resizer.py:854
 msgid "Automático"
 msgstr "Automatique"
 
-#: resizer.py:815
+#: resizer.py:855
 msgid "Lanzador"
 msgstr "Lanceur"
 
-#: resizer.py:816
+#: resizer.py:856
 msgid "Inicio de sesión"
 msgstr "Ouverture de session"
 
-#: resizer.py:820
+#: resizer.py:860
 msgid "Ajuste"
 msgstr "Réglage"
 
-#: resizer.py:822
+#: resizer.py:862
 msgid "Elige el tamaño y pulsa «Guardar»."
 msgstr "Choisissez la taille et appuyez sur « Enregistrer »."
 
-#: resizer.py:824
+#: resizer.py:864
 msgid "Nombre en el menú"
 msgstr "Nom dans le menu"
 
-#: resizer.py:842 resizer.py:851
+#: resizer.py:884 resizer.py:893
 msgid "Escala"
 msgstr "Échelle"
 
-#: resizer.py:851
+#: resizer.py:893
 msgid "De 1 a 3"
 msgstr "De 1 à 3"
 
-#: resizer.py:856
+#: resizer.py:898
 #, python-brace-format
 msgid "Automático ({metodo})"
 msgstr "Automatique ({metodo})"
 
-#: resizer.py:857
+#: resizer.py:899
 msgid "Automático (no disponible)"
 msgstr "Automatique (non disponible)"
 
-#: resizer.py:859
+#: resizer.py:901
 #, python-brace-format
 msgid "A mano: {metodo}"
 msgstr "Manuel : {metodo}"
 
-#: resizer.py:860 resizer.py:814
+#: resizer.py:902 resizer.py:854
 msgid "Método"
 msgstr "Méthode"
 
-#: resizer.py:861
+#: resizer.py:903
 msgid "El automático sale del tipo detectado"
 msgstr "L'automatique dépend du type détecté"
 
-#: resizer.py:864
+#: resizer.py:910
 msgid "Abrir al iniciar sesión con esta escala"
 msgstr "Ouvrir à l’ouverture de session avec cette échelle"
 
-#: resizer.py:865
+#: resizer.py:911
 msgid "Resizer crea su propio archivo de inicio automático. Úsalo si la app quita la escala de su propio arranque (pasa con pCloud): desactiva antes el arranque en los ajustes de la app."
 msgstr "Resizer crée son propre fichier de démarrage automatique. Utilisez-le si l’application retire l’échelle de son propre démarrage (c’est le cas de pCloud) : désactivez d’abord le démarrage dans les réglages de l’application."
 
-#: resizer.py:877
+#: resizer.py:923
 msgid "Cómo quedaría el lanzador"
 msgstr "Le lanceur obtenu"
 
-#: resizer.py:884
+#: resizer.py:930
 msgid "Guardar"
 msgstr "Enregistrer"
 
-#: resizer.py:892
+#: resizer.py:938
 msgid "Detalles"
 msgstr "Détails"
 
-#: resizer.py:892
+#: resizer.py:938
 msgid "Archivos y motivo de la detección"
 msgstr "Fichiers et motif de la détection"
 
-#: resizer.py:893 resizer.py:813
+#: resizer.py:939 resizer.py:853
 msgid "Tipo detectado"
 msgstr "Type détecté"
 
-#: resizer.py:895
+#: resizer.py:941
 msgid "Programa"
 msgstr "Programme"
 
-#: resizer.py:896
+#: resizer.py:942
 msgid "No tiene lanzador: Resizer creará uno nuevo."
 msgstr "Il n'a pas de lanceur : Resizer en créera un nouveau."
 
-#: resizer.py:898
+#: resizer.py:944
 msgid "Lanzador elegido a mano"
 msgstr "Lanceur choisi manuellement"
 
-#: resizer.py:900
+#: resizer.py:946
 msgid "No está en las carpetas de lanzadores: la copia hará que salga en tu menú."
 msgstr "Il n'est pas dans les dossiers de lanceurs : la copie le fera apparaître dans votre menu."
 
-#: resizer.py:904
+#: resizer.py:950
 msgid "Lanzador que manda ahora"
 msgstr "Lanceur utilisé actuellement"
 
-#: resizer.py:909
+#: resizer.py:955
 msgid "Tapa al lanzador"
 msgstr "Masque le lanceur"
 
-#: resizer.py:913
+#: resizer.py:959
 #, python-brace-format
 msgid "Copia hecha por Resizer, escala {escala}"
 msgstr "Copie faite par Resizer, échelle {escala}"
 
-#: resizer.py:916
+#: resizer.py:962
 #, python-brace-format
 msgid "{ajuste} (no lo puso Resizer)"
 msgstr "{ajuste} (pas mis par Resizer)"
 
-#: resizer.py:918 resizer.py:814
+#: resizer.py:964 resizer.py:854
 msgid "Ninguno"
 msgstr "Aucun"
 
-#: resizer.py:919
+#: resizer.py:965
 msgid "Ajuste de escala actual"
 msgstr "Réglage d'échelle actuel"
 
-#: resizer.py:922
+#: resizer.py:968
 msgid "Arranque con escala de Resizer"
 msgstr "Démarrage avec échelle de Resizer"
 
-#: resizer.py:927
+#: resizer.py:973
 msgid "Servicio de la app con escala"
 msgstr "Service de l’application avec échelle"
 
-#: resizer.py:931
+#: resizer.py:977
 #, python-brace-format
 msgid "con escala {escala} (puesta por Resizer)"
 msgstr "échelle {escala} (mise par Resizer)"
 
-#: resizer.py:934
+#: resizer.py:980
 msgid "desactivado: no se toca"
 msgstr "désactivé : non modifié"
 
-#: resizer.py:936
+#: resizer.py:982
 msgid "sin escala"
 msgstr "sans échelle"
 
-#: resizer.py:938
+#: resizer.py:984
 msgid "Arranca sola al iniciar sesión"
 msgstr "Démarre automatiquement à l’ouverture de session"
 
-#: resizer.py:940
+#: resizer.py:986
 msgid "Al guardar, la escala se pone también aquí, salvo que actives «Abrir al iniciar sesión con esta escala»."
 msgstr "À l’enregistrement, l’échelle est aussi appliquée ici, sauf si vous activez « Ouvrir à l’ouverture de session avec cette échelle »."
 
-#: resizer.py:989
+#: resizer.py:1036
 msgid "Línea Exec= ahora"
 msgstr "Ligne Exec= actuelle"
 
-#: resizer.py:989
+#: resizer.py:1036
 msgid "(vacía)"
 msgstr "(vide)"
 
-#: resizer.py:990
+#: resizer.py:1037
 #, python-brace-format
 msgid "Línea Exec= con {escala}"
 msgstr "Ligne Exec= avec {escala}"
 
-#: resizer.py:991
+#: resizer.py:1038
 msgid "(no se aplicaría)"
 msgstr "(ne s'appliquerait pas)"
 
-#: resizer.py:995
+#: resizer.py:1042
 #, python-brace-format
 msgid "Arranque de Resizer: línea Exec= con {escala}"
 msgstr "Démarrage de Resizer : ligne Exec= avec {escala}"
 
-#: resizer.py:1000
+#: resizer.py:1047
 #, python-brace-format
 msgid "Inicio automático: línea Exec= con {escala}"
 msgstr "Démarrage automatique : ligne Exec= avec {escala}"
 
-#: resizer.py:1006
+#: resizer.py:1053
 #, python-brace-format
 msgid "Servicio de la app: línea Exec= con {escala}"
 msgstr "Service de l’application : ligne Exec= avec {escala}"
 
-#: resizer.py:1012
+#: resizer.py:1059
 #, python-brace-format
 msgid "La app también tiene su propio arranque ({rutas}). Desactívalo en los ajustes de la app para que no arranque dos veces, una sin escala."
 msgstr "L’application a aussi son propre démarrage ({rutas}). Désactivez-le dans ses réglages pour qu’elle ne démarre pas deux fois, dont une sans échelle."
 
-#: resizer.py:1017
+#: resizer.py:1064
 msgid "Al guardar, el arranque con escala de Resizer irá a la papelera."
 msgstr "À l’enregistrement, le démarrage avec échelle de Resizer ira à la corbeille."
 
-#: resizer.py:1019
+#: resizer.py:1066
 msgid "Algunas apps, como pCloud, reescriben su archivo de inicio al arrancar y quitan la escala. Si te pasa, desactiva su arranque en los ajustes de la app y activa «Abrir al iniciar sesión con esta escala»."
 msgstr "Certaines applications, comme pCloud, réécrivent leur fichier de démarrage au lancement et retirent l’échelle. Si cela arrive, désactivez leur démarrage dans leurs réglages et activez « Ouvrir à l’ouverture de session avec cette échelle »."
 
-#: resizer.py:1036
+#: resizer.py:1084
 #, python-brace-format
 msgid "Se guardaría en: {ruta}"
 msgstr "Serait enregistré dans : {ruta}"
 
-#: resizer.py:1065
+#: resizer.py:1113
 #, python-brace-format
 msgid ""
 "Antes, Resizer guardará una copia de seguridad exacta en\n"
@@ -867,7 +925,7 @@ msgstr ""
 "{carpeta}\n"
 "et « Retirer le réglage » le remettra comme avant."
 
-#: resizer.py:1072
+#: resizer.py:1120
 #, python-brace-format
 msgid ""
 "Esta app arranca sola al iniciar sesión. La escala se pondrá también en\n"
@@ -878,11 +936,11 @@ msgstr ""
 "{rutas}\n"
 "après en avoir enregistré une copie de sauvegarde, et « Retirer le réglage » le remettra aussi comme avant."
 
-#: resizer.py:1078
+#: resizer.py:1126
 msgid "La app arranca sola al iniciar sesión"
 msgstr "L’application démarre automatiquement à l’ouverture de session"
 
-#: resizer.py:1079
+#: resizer.py:1127
 #, python-brace-format
 msgid ""
 "La copia del menú se guarda en\n"
@@ -891,11 +949,11 @@ msgstr ""
 "La copie du menu est enregistrée dans\n"
 "{ruta}"
 
-#: resizer.py:1083
+#: resizer.py:1131
 msgid "Ya hay un lanzador con ese nombre"
 msgstr "Un lanceur porte déjà ce nom"
 
-#: resizer.py:1084
+#: resizer.py:1132
 #, python-brace-format
 msgid ""
 "Ya existe\n"
@@ -906,11 +964,11 @@ msgstr ""
 "{ruta}\n"
 "Si vous continuez, il est remplacé par le nouveau."
 
-#: resizer.py:1089
+#: resizer.py:1137
 msgid "Esta copia no la hizo Resizer"
 msgstr "Cette copie n'a pas été faite par Resizer"
 
-#: resizer.py:1090
+#: resizer.py:1138
 #, python-brace-format
 msgid ""
 "Ya hay un lanzador en\n"
@@ -921,11 +979,11 @@ msgstr ""
 "{ruta}\n"
 "sans la marque de Resizer. Si vous continuez, il est remplacé par la nouvelle copie. Le lanceur du système ({sistema}) n'est pas modifié."
 
-#: resizer.py:1098
+#: resizer.py:1146
 msgid "Este es el lanzador original"
 msgstr "C'est le lanceur d'origine"
 
-#: resizer.py:1099
+#: resizer.py:1147
 #, python-brace-format
 msgid ""
 "{ruta}\n"
@@ -934,85 +992,126 @@ msgstr ""
 "{ruta}\n"
 "est le seul lanceur de cette app : il n'y en a pas d'autre du système derrière. Si vous continuez, Resizer le remplace par la version avec échelle."
 
-#: resizer.py:1105 resizer.py:1178
+#: resizer.py:1153 resizer.py:1217 resizer.py:1265
 msgid "Cancelar"
 msgstr "Annuler"
 
-#: resizer.py:1106
+#: resizer.py:1154
 msgid "Guardar copia y sustituir"
 msgstr "Sauvegarder et remplacer"
 
-#: resizer.py:1119
+#: resizer.py:1167
 #, python-brace-format
 msgid "No se ha podido guardar: {error}"
 msgstr "Échec de l'enregistrement : {error}"
 
-#: resizer.py:1133
+#: resizer.py:1181
 #, python-brace-format
 msgid "No se ha podido poner la escala en el inicio automático: {error}"
 msgstr "Impossible d’appliquer l’échelle au démarrage automatique : {error}"
 
-#: resizer.py:1141
+#: resizer.py:1189
 #, python-brace-format
 msgid "Guardado, pero no se ha podido poner la escala en el servicio de la app: {error}"
 msgstr "Enregistré, mais l’échelle n’a pas pu être appliquée au service de l’application : {error}"
 
-#: resizer.py:1146
+#: resizer.py:1194
 msgid "Guardado, pero al leerlo no coincide con lo previsto."
 msgstr "Enregistré, mais à la relecture il ne correspond pas à ce qui était prévu."
 
-#: resizer.py:1148
+#: resizer.py:1196
 msgid "Guardado, también en el inicio automático. Si la app ya está abierta (por ejemplo, en la bandeja), ciérrala del todo y vuelve a abrirla."
 msgstr "Enregistré, aussi dans le démarrage automatique. Si l’application est déjà ouverte (par exemple, dans la zone de notification), quittez-la complètement et rouvrez-la."
 
-#: resizer.py:1151
+#: resizer.py:1199
 #, python-brace-format
 msgid "Guardado en {ruta}"
 msgstr "Enregistré dans {ruta}"
 
-#: resizer.py:1171
+#: resizer.py:1210
 #, python-brace-format
 msgid "Inicio automático: {explicacion}"
 msgstr "Démarrage automatique : {explicacion}"
 
-#: resizer.py:1175
+#: resizer.py:1214
 msgid "¿Quitar el ajuste de escala?"
 msgstr "Retirer le réglage d'échelle ?"
 
-#: resizer.py:1176
+#: resizer.py:1215
 msgid "Puede que tengas que cerrar sesión, o reiniciar el equipo, para que el menú de aplicaciones lo note."
 msgstr "Il faudra peut-être fermer la session, ou redémarrer l'ordinateur, pour que le menu des applications le remarque."
 
-#: resizer.py:1179 resizer.py:753
+#: resizer.py:1218 resizer.py:781
 msgid "Quitar ajuste"
 msgstr "Retirer le réglage"
 
-#: resizer.py:1196
+#: resizer.py:1235
 #, python-brace-format
 msgid "No se ha podido quitar el ajuste: {error}"
 msgstr "Impossible de retirer le réglage : {error}"
 
-#: resizer.py:1200
+#: resizer.py:1239
 msgid "También en el inicio automático"
 msgstr "Aussi dans le démarrage automatique"
 
-#: resizer.py:1201
+#: resizer.py:1240
 msgid "Si el menú no lo nota, cierra sesión y vuelve a entrar, o reinicia el equipo."
 msgstr "Si le menu ne le remarque pas, fermez la session et reconnectez-vous, ou redémarrez l'ordinateur."
 
-#: resizer.py:1213
+#: resizer.py:1252
+#, python-brace-format
+msgid ""
+"Estas apps volverán a abrirse como antes de usar Resizer:\n"
+"{apps}"
+msgstr ""
+"Ces applications s’ouvriront de nouveau comme avant l’utilisation de Resizer :\n"
+"{apps}"
+
+#: resizer.py:1256
+msgid "Las copias de Resizer irán a la papelera y volverán los lanzadores que tenían copia de seguridad."
+msgstr "Les copies de Resizer iront à la corbeille et les lanceurs qui avaient une sauvegarde seront restaurés."
+
+#: resizer.py:1259
+#, python-brace-format
+msgid "Dejarán de salir en el menú, porque su lanzador lo creó Resizer: {apps}. Los programas no se tocan."
+msgstr "N’apparaîtront plus dans le menu, car leur lanceur a été créé par Resizer : {apps}. Les programmes ne sont pas modifiés."
+
+#: resizer.py:1262
+#, python-brace-format
+msgid "No se pueden quitar: {apps}"
+msgstr "Impossible à retirer : {apps}"
+
+#: resizer.py:1264
+msgid "¿Quitar todos los ajustes?"
+msgstr "Retirer tous les réglages ?"
+
+#: resizer.py:1269
+msgid "Quitar todos"
+msgstr "Tout retirer"
+
+#: resizer.py:1285
+#, python-brace-format
+msgid "Ajustes quitados: {n}. No se ha podido con: {apps}"
+msgstr "Réglages retirés : {n}. Échec pour : {apps}"
+
+#: resizer.py:1288
+#, python-brace-format
+msgid "Ajustes quitados: {n}. Si el menú no lo nota, cierra sesión y vuelve a entrar, o reinicia el equipo."
+msgstr "Réglages retirés : {n}. Si le menu ne le remarque pas, fermez la session et reconnectez-vous, ou redémarrez l’ordinateur."
+
+#: resizer.py:1300
 msgid "Copia enviada a la papelera"
 msgstr "Copie mise à la corbeille"
 
-#: resizer.py:1221
+#: resizer.py:1308
 msgid "Lanzador de antes restaurado; la copia de Resizer está en la papelera"
 msgstr "Lanceur précédent restauré ; la copie de Resizer est dans la corbeille"
 
-#: resizer.py:1224
+#: resizer.py:1311
 msgid "Lanzador reescrito sin escala"
 msgstr "Lanceur réécrit sans échelle"
 
-#: resizer.py:1286
+#: resizer.py:1373
 msgid ""
 "Agranda las apps una a una, desde su lanzador.\n"
 "El código, las traducciones, el icono y la documentación los ha escrito Claude, una IA de Anthropic, siguiendo las indicaciones de Patrick."
